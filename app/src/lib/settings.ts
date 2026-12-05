@@ -11,7 +11,14 @@ export interface Settings {
   token: string;
 }
 
-const KEYS = { serverUrl: 'hemy.serverUrl', token: 'hemy.token', conversation: 'hemy.conversationId' } as const;
+const KEYS = {
+  serverUrl: 'hemy.serverUrl',
+  token: 'hemy.token',
+  conversation: 'hemy.conversationId',
+  morningEnabled: 'hemy.morning.enabled',
+  morningTime: 'hemy.morning.time',
+  morningAsked: 'hemy.morning.asked',
+} as const;
 
 const storage = {
   async get(key: string): Promise<string | null> {
@@ -51,4 +58,30 @@ export async function saveSettings(settings: Settings): Promise<void> {
 export const conversationStore = {
   get: () => storage.get(KEYS.conversation),
   set: (id: string | null) => storage.set(KEYS.conversation, id),
+};
+
+/** La revue du matin : activée par défaut, à 6h30. */
+export interface MorningSettings {
+  enabled: boolean;
+  /** "HH:MM" */
+  time: string;
+}
+
+export const DEFAULT_MORNING_TIME = '06:30';
+
+export const morningStore = {
+  async get(): Promise<MorningSettings> {
+    const [enabled, time] = await Promise.all([storage.get(KEYS.morningEnabled), storage.get(KEYS.morningTime)]);
+    return { enabled: enabled !== '0', time: time || DEFAULT_MORNING_TIME };
+  },
+  async set(settings: MorningSettings): Promise<void> {
+    await storage.set(KEYS.morningEnabled, settings.enabled ? '1' : '0');
+    await storage.set(KEYS.morningTime, settings.time);
+  },
+  /** Vrai si on a déjà demandé l'autorisation des notifications au lancement. */
+  async askedOnce(): Promise<boolean> {
+    const asked = await storage.get(KEYS.morningAsked);
+    if (!asked) await storage.set(KEYS.morningAsked, '1');
+    return asked === '1';
+  },
 };

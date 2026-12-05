@@ -33,6 +33,13 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="today"
+        options={{
+          title: 'Aujourd’hui',
+          tabBarIcon: ({ color, size }) => <Ionicons name="sunny-outline" size={size} color={color as string} />,
+        }}
+      />
+      <Tabs.Screen
         name="note"
         options={{
           title: 'Noter',

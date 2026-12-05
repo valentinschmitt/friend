@@ -1,9 +1,127 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Button, Card, ErrorText, Muted } from '@/components/ui';
+import { Linking, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Button, Card, ErrorText, Muted, SectionTitle } from '@/components/ui';
 import { api } from '@/lib/api';
-import { getSettings, saveSettings } from '@/lib/settings';
+import {
+  allowExactAlarm,
+  formatTime,
+  needsExactAlarm,
+  parseTime,
+  sendTestNotification,
+  syncMorningNotifications,
+  type MorningStatus,
+} from '@/lib/morning';
+import { getSettings, morningStore, saveSettings } from '@/lib/settings';
 import { useColors } from '@/lib/theme';
+
+/** Réglages de la revue du matin : activée ou non, à quelle heure, et ce qui pourrait la bloquer. */
+function MorningSettings() {
+  const c = useColors();
+  const [enabled, setEnabled] = useState(true);
+  const [time, setTime] = useState('');
+  const [status, setStatus] = useState<MorningStatus | null>(null);
+  const [inexact, setInexact] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function refresh() {
+    setStatus(await syncMorningNotifications({ force: true }));
+    setInexact(await needsExactAlarm());
+  }
+
+  useEffect(() => {
+    (async () => {
+      const m = await morningStore.get();
+      setEnabled(m.enabled);
+      setTime(m.time);
+      setStatus(await syncMorningNotifications({ force: true }));
+      setInexact(await needsExactAlarm());
+    })().catch(() => undefined);
+  }, []);
+
+  async function save(next: { enabled: boolean; time: string }, ask = false) {
+    setMessage(null);
+    const parsed = parseTime(next.time);
+    if (!parsed) {
+      setMessage('Heure non comprise : écris par exemple 06:30.');
+      return;
+    }
+    const clean = { enabled: next.enabled, time: formatTime(parsed) };
+    setEnabled(clean.enabled);
+    setTime(clean.time);
+    await morningStore.set(clean);
+    const result = await syncMorningNotifications({ ask, force: true });
+    setStatus(result);
+    if (result === 'on') setMessage(`C’est programmé : chaque jour à ${clean.time.replace(':', 'h')}.`);
+  }
+
+  if (Platform.OS === 'web') return null;
+
+  return (
+    <>
+      <SectionTitle>Revue du matin</SectionTitle>
+      <Card>
+        <View style={styles.row}>
+          <Text style={{ color: c.text, fontSize: 16, flex: 1 }}>Notification chaque matin</Text>
+          <Switch value={enabled} onValueChange={(v) => save({ enabled: v, time }, v)} trackColor={{ true: c.accent }} />
+        </View>
+        {enabled && (
+          <View style={styles.row}>
+            <Muted style={{ flex: 1 }}>Heure</Muted>
+            <TextInput
+              value={time}
+              onChangeText={setTime}
+              onEndEditing={() => save({ enabled, time })}
+              keyboardType="numbers-and-punctuation"
+              maxLength={5}
+              style={[styles.field, styles.time, { color: c.text, borderColor: c.border }]}
+            />
+          </View>
+        )}
+        {enabled && status === 'denied' && (
+          <>
+            <ErrorText message="Les notifications sont coupées pour Hemy." />
+            <Button
+              title="Les activer"
+              small
+              variant="secondary"
+              onPress={async () => {
+                const result = await syncMorningNotifications({ ask: true, force: true });
+                if (result === 'denied') Linking.openSettings();
+                setStatus(result);
+              }}
+            />
+          </>
+        )}
+        {enabled && status === 'on' && inexact && (
+          <>
+            <Muted>Pour qu’elle tombe pile à l’heure, autorise Hemy dans « Alarmes et rappels ».</Muted>
+            <Button
+              title="Autoriser l’heure exacte"
+              small
+              variant="secondary"
+              onPress={async () => {
+                await allowExactAlarm().catch(() => false);
+                refresh().catch(() => undefined);
+              }}
+            />
+          </>
+        )}
+        {message && <Text style={{ color: c.success }}>{message}</Text>}
+        {enabled && status === 'on' && (
+          <Button
+            title="M’envoyer un essai"
+            small
+            variant="ghost"
+            onPress={async () => {
+              await sendTestNotification();
+              setMessage('Essai envoyé : la notification arrive dans 5 secondes.');
+            }}
+          />
+        )}
+      </Card>
+    </>
+  );
+}
 
 export default function SettingsScreen() {
   const c = useColors();
@@ -64,6 +182,7 @@ export default function SettingsScreen() {
         {status &&
           (status.ok ? <Text style={{ color: c.success }}>{status.message}</Text> : <ErrorText message={status.message} />)}
       </Card>
+      <MorningSettings />
       <Muted>
         Le jeton est rangé dans le coffre-fort chiffré du téléphone. Tes données restent sur ton serveur ; seules les notes et
         questions envoyées à Hemy passent par l’API de Claude.
@@ -75,4 +194,6 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   page: { padding: 16, gap: 12 },
   field: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 10, fontSize: 15 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  time: { width: 80, textAlign: 'center' },
 });

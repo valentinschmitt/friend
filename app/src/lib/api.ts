@@ -47,6 +47,14 @@ export interface Draft {
   status: 'pending' | 'sent' | 'discarded';
 }
 
+/** La revue du matin : 2 ou 3 gestes proposés par Hemy pour la journée. */
+export interface Review {
+  day: string;
+  intro: string;
+  items: { person_id: string; person_name: string; action: string; why: string; draft: Draft | null }[];
+  created_at: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -120,6 +128,10 @@ export const api = {
       body: { message, conversation_id: conversationId },
     }),
   messages: (conversationId: string) => request<ChatMessage[]>(`/conversations/${conversationId}/messages`),
+
+  review: () => request<{ review: Review | null }>('/review'),
+  prepareReview: (refresh = false) => request<{ review: Review }>('/review', { method: 'POST', body: { refresh } }),
+  reviewTeasers: (days = 14) => request<{ day: string; body: string | null }[]>(`/review/upcoming?days=${days}`),
 
   drafts: () => request<Draft[]>('/drafts'),
   draftSent: (id: string, content: string) => request<Draft>(`/drafts/${id}/sent`, { method: 'POST', body: { content } }),
