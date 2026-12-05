@@ -38,35 +38,75 @@ export function pgliteDb(pglite: PGlite): Db {
   };
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Ouvre une connexion en réessayant : Neon met la base en veille après quelques minutes
+ * sans activité, et la première connexion au réveil échoue parfois (« socket disconnected
+ * before secure TLS connection »). Rien n'a encore été envoyé à ce stade : réessayer est sûr.
+ */
+export async function connectWithRetry<C>(
+  pool: { connect(): Promise<C> },
+  opts: { attempts?: number; delayMs?: number } = {},
+): Promise<C> {
+  const attempts = opts.attempts ?? 4;
+  const delayMs = opts.delayMs ?? 250;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await pool.connect();
+    } catch (err) {
+      if (attempt >= attempts) throw err;
+      console.warn(`Connexion à la base impossible (essai ${attempt}/${attempts}), nouvel essai…`, err instanceof Error ? err.message : err);
+      await sleep(delayMs * 2 ** (attempt - 1));
+    }
+  }
+}
+
 /** Vrai serveur Postgres (production). */
 export function postgresDb(url: string): Db {
-  const pool = new pg.Pool({ connectionString: url });
+  const pool = new pg.Pool({ connectionString: url, connectionTimeoutMillis: 15_000 });
   // Sur Vercel, libère les connexions inutilisées quand la fonction se met en veille.
   attachDatabasePool(pool);
+  // Une connexion inactive coupée par la base ne doit pas faire planter le serveur.
+  pool.on("error", (err) => console.warn("Connexion inactive perdue :", err.message));
+
+  /** Prête une connexion à `fn`, et jette celle-ci si elle a lâché en route. */
+  async function withClient<R>(fn: (client: pg.PoolClient) => Promise<R>): Promise<R> {
+    const client = await connectWithRetry<pg.PoolClient>(pool);
+    try {
+      const result = await fn(client);
+      client.release();
+      return result;
+    } catch (err) {
+      // Une erreur SQL laisse la connexion utilisable ; une coupure réseau, non.
+      client.release(err instanceof pg.DatabaseError ? undefined : (err as Error));
+      throw err;
+    }
+  }
+
   return {
     async query<T>(sql: string, params: unknown[] = []) {
-      return (await pool.query(sql, params)).rows as T[];
+      return withClient(async (client) => (await client.query(sql, params)).rows as T[]);
     },
     async exec(sql: string) {
-      await pool.query(sql);
+      await withClient((client) => client.query(sql));
     },
     async transaction<R>(fn: (tx: Queryable) => Promise<R>) {
-      const client = await pool.connect();
-      try {
+      return withClient(async (client) => {
         await client.query("BEGIN");
-        const result = await fn({
-          async query<T>(sql: string, params: unknown[] = []) {
-            return (await client.query(sql, params)).rows as T[];
-          },
-        });
-        await client.query("COMMIT");
-        return result;
-      } catch (err) {
-        await client.query("ROLLBACK");
-        throw err;
-      } finally {
-        client.release();
-      }
+        try {
+          const result = await fn({
+            async query<T>(sql: string, params: unknown[] = []) {
+              return (await client.query(sql, params)).rows as T[];
+            },
+          });
+          await client.query("COMMIT");
+          return result;
+        } catch (err) {
+          await client.query("ROLLBACK").catch(() => undefined);
+          throw err;
+        }
+      });
     },
     close: () => pool.end(),
   };
