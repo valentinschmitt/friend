@@ -32,8 +32,21 @@ export async function createDraft(
   return draft!;
 }
 
-export async function listDrafts(db: Queryable, status: Draft["status"] = "pending"): Promise<Draft[]> {
-  return db.query<Draft>(`${DRAFT_SELECT} WHERE d.status = $1 ORDER BY d.created_at DESC`, [status]);
+/**
+ * Les brouillons en attente. `fromChat` : seulement ceux nés d'une discussion avec Hemy
+ * (ceux de la revue du matin s'affichent dans l'écran Aujourd'hui).
+ */
+export async function listDrafts(
+  db: Queryable,
+  opts: { status?: Draft["status"]; fromChat?: boolean } = {},
+): Promise<Draft[]> {
+  const chat = opts.fromChat ? "AND d.conversation_id IS NOT NULL" : "";
+  return db.query<Draft>(`${DRAFT_SELECT} WHERE d.status = $1 ${chat} ORDER BY d.created_at DESC`, [opts.status ?? "pending"]);
+}
+
+export async function getDrafts(db: Queryable, ids: string[]): Promise<Draft[]> {
+  if (ids.length === 0) return [];
+  return db.query<Draft>(`${DRAFT_SELECT} WHERE d.id = ANY($1::uuid[])`, [ids]);
 }
 
 /**

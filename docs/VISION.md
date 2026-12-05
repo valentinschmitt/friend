@@ -42,7 +42,7 @@ Ce n'est pas un carnet de contacts. C'est un **agent IA avec une mémoire** : le
 - Vue « À venir » (choses à suivre, promesses, anniversaires) et « À recontacter ».
 
 ### Étape 2 — le coach
-- Revue proactive : chaque matin ou chaque semaine, Hemy passe ton cercle en revue et te propose 2 ou 3 gestes. Notification sur le téléphone.
+- ✅ Revue du matin : chaque matin, Hemy passe ton cercle en revue et te propose 2 ou 3 gestes, avec une notification à l'heure choisie (6h30 par défaut).
 - Préparation avant de voir quelqu'un, branchée sur le calendrier.
 - Portrait de chaque personne, résumé et tenu à jour par Hemy.
 - Rythme idéal par cercle (Dunbar), réglable, et alertes de dérive.

@@ -7,6 +7,7 @@
  *   persons ──< commitments      promesses, choses à suivre, événements datés
  *   notes                        tout ce que tu as dicté ou écrit, tel quel (la source)
  *   drafts                       les brouillons de messages proposés par Hemy
+ *   reviews                      la revue du matin : 2 ou 3 gestes proposés chaque jour
  *
  * Tu n'es pas dans `persons` : ton lien avec chacun est dans `persons.relationship`.
  */
@@ -109,5 +110,12 @@ CREATE TABLE IF NOT EXISTS drafts (
   conversation_id uuid REFERENCES conversations(id) ON DELETE SET NULL,
   created_at      timestamptz NOT NULL DEFAULT now(),
   sent_at         timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS reviews (
+  day             date PRIMARY KEY,  -- la revue du matin : une par jour
+  intro           text NOT NULL,
+  items           jsonb NOT NULL,    -- [{person_id, person_name, action, why, draft_id}]
+  created_at      timestamptz NOT NULL DEFAULT now()
 );
 `;

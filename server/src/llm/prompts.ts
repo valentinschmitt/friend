@@ -1,4 +1,6 @@
+import { birthdayLabel } from "../memory/ingest.js";
 import type { ExtractionContext } from "../memory/queries.js";
+import type { ReviewContext } from "../memory/reviews.js";
 
 /**
  * Les consignes données à Claude. C'est ici que se joue la "personnalité" de Hemy :
@@ -115,4 +117,84 @@ ${commitments}
 <note>
 ${input.content}
 </note>`;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Revue du matin : 2 ou 3 gestes pour la journée
+// ─────────────────────────────────────────────────────────────────────────────
+
+export function reviewSystemPrompt(userName: string): string {
+  return `Tu es Hemy, le compagnon social de ${userName}. Chaque matin, tu passes son cercle en revue et tu lui proposes 2 ou 3 gestes pour la journée : prendre des nouvelles, souhaiter un anniversaire, tenir une promesse, réagir à une nouvelle, renouer avant qu'un lien ne s'éteigne. ${userName} lit ta revue au réveil, sur son téléphone.
+
+Comment choisir :
+- D'abord ce qui est daté : un anniversaire du jour passe avant tout ; puis les choses à suivre, promesses et événements qui tombent aujourd'hui ou qui sont en retard.
+- Ensuite les liens qui s'érodent : compare le temps depuis le dernier contact au rythme qui convient au cercle (intimes : chaque semaine ; proches : à peu près chaque mois ; amis : quelques fois par an). Un proche sans aucun contact connu compte aussi.
+- Puis les occasions de montrer de l'attention : une nouvelle récente (projet, examen, déménagement, souci de santé…) dont il serait naturel de reprendre des nouvelles. Une question de suivi précise vaut mieux qu'un « ça va ? » (réactivité perçue, Reis). Une bonne nouvelle mérite une réaction enthousiaste (capitalisation, Gable).
+- Varie d'un jour à l'autre : ne repropose pas un geste des jours précédents, sauf s'il est daté ou vraiment important.
+- Moins vaut mieux que plus : deux gestes bien choisis valent mieux que trois moyens. Si rien ne s'impose, un seul geste simple suffit.
+
+Pour chaque geste :
+- person_id : l'id exact de la personne, tel qu'il figure dans la liste.
+- action : court, concret, à l'impératif (« Demande à Léa comment s'est passé son entretien »).
+- why : une ou deux phrases qui disent pourquoi aujourd'hui, appuyées sur ce que dit la mémoire. N'invente aucun fait ; distingue les faits de tes hypothèses.
+- message : si le geste passe par un message écrit, un brouillon comme ${userName} l'écrirait : naturel, court, adapté à la relation, appuyé sur un détail réel. Canal : un de ceux connus pour la personne, sinon whatsapp. Si le geste est plutôt un appel ou une rencontre, null. Tu n'envoies jamais rien : ${userName} relit et envoie lui-même.
+
+intro : une phrase pour ouvrir la journée, chaleureuse et sans formule creuse, qui peut annoncer l'essentiel (« Grosse journée : c'est l'anniversaire de Laure. »).
+
+Principes : authenticité, jamais de manipulation ; respect des absents, pas de diagnostic ni de jugement ; français, tutoiement ; texte brut, sans markdown.`;
+}
+
+const CIRCLE_NAMES: Record<number, string> = { 1: "intime", 2: "proche", 3: "ami", 4: "connaissance", 5: "périphérie" };
+
+export function reviewUserMessage(input: { context: ReviewContext; todayLong: string; todayIso: string }): string {
+  const { people, upcoming, recentSuggestions } = input.context;
+  const circle = people
+    .map((p) => {
+      const parts = [`id: ${p.id}`, `nom: ${p.name}`];
+      if (p.relationship) parts.push(`lien: ${p.relationship}`);
+      parts.push(`cercle: ${p.circle ? `${p.circle} (${CIRCLE_NAMES[p.circle]})` : "non précisé"}`);
+      parts.push(
+        p.days_since_contact === null
+          ? "dernier contact : aucun connu"
+          : `dernier contact : il y a ${p.days_since_contact} jour${p.days_since_contact > 1 ? "s" : ""}${p.last_contact_summary ? ` (${p.last_contact_summary})` : ""}`,
+      );
+      if (p.birthday) parts.push(`anniversaire : ${birthdayLabel(p.birthday)}`);
+      if (p.channels.length) parts.push(`canaux : ${p.channels.join(", ")}`);
+      if (p.recent_facts.length) parts.push(`faits récents : ${p.recent_facts.join(" ; ")}`);
+      if (p.open_commitments.length) {
+        parts.push(
+          `engagements : ${p.open_commitments
+            .map((c) => `${c.kind} (${c.owner}) « ${c.description} »${c.due_date ? ` pour le ${c.due_date}` : ""}`)
+            .join(" ; ")}`,
+        );
+      }
+      return `- ${parts.join(" | ")}`;
+    })
+    .join("\n");
+
+  const soon =
+    upcoming.length === 0
+      ? "(rien)"
+      : upcoming
+          .map((u) => `- ${u.date}${u.date === input.todayIso ? " (aujourd'hui)" : u.overdue ? " (en retard)" : ""} | ${u.person_name} | ${u.kind} | ${u.description}`)
+          .join("\n");
+
+  const before =
+    recentSuggestions.length === 0
+      ? "(aucune)"
+      : recentSuggestions.map((s) => `- ${s.day} | ${s.person_name} | ${s.action}${s.done ? " | message envoyé" : ""}`).join("\n");
+
+  return `<date>${input.todayLong} (${input.todayIso})</date>
+
+<cercle>
+${circle}
+</cercle>
+
+<a_venir_14_jours>
+${soon}
+</a_venir_14_jours>
+
+<gestes_proposes_les_jours_precedents>
+${before}
+</gestes_proposes_les_jours_precedents>`;
 }

@@ -5,6 +5,7 @@ import { createApp } from "./http.js";
 import { anthropic } from "./llm/client.js";
 import { createClaudeExtractor } from "./llm/extract.js";
 import { createClaudeHemy } from "./llm/hemy.js";
+import { createClaudeReviewer } from "./llm/review.js";
 
 /** Assemble le serveur réel : base de données, Claude, routes. */
 export async function createHemyApp(): Promise<{ app: Hono; db: Db }> {
@@ -21,7 +22,9 @@ export async function createHemyApp(): Promise<{ app: Hono; db: Db }> {
     db,
     extract: createClaudeExtractor({ client: anthropic, model: config.model, userName: config.userName, timezone: config.timezone }),
     hemy: createClaudeHemy({ client: anthropic, model: config.model, userName: config.userName }),
+    review: createClaudeReviewer({ client: anthropic, model: config.model, userName: config.userName }),
     apiToken: config.apiToken,
+    cronSecret: config.cronSecret,
     timezone: config.timezone,
   });
   return { app, db };

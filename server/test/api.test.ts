@@ -5,6 +5,7 @@ import { testDb } from "./helpers.js";
 import type { HemyChat } from "../src/llm/hemy.js";
 import { emptyExtraction } from "../src/memory/extraction.js";
 import type { Extractor } from "../src/memory/notes.js";
+import type { Reviewer } from "../src/memory/reviews.js";
 
 const TOKEN = "jeton-de-test-assez-long";
 let db: Db;
@@ -34,6 +35,17 @@ const hemy: HemyChat = async (input) => {
   return "Je t'ai préparé un message pour Léa.";
 };
 
+/** Fausse revue : un geste avec brouillon pour la première personne du cercle. */
+const review: Reviewer = async ({ context }) => ({
+  intro: "Belle journée pour prendre des nouvelles.",
+  gestures: context.people.slice(0, 1).map((p) => ({
+    person_id: p.id,
+    action: `Écris à ${p.name}`,
+    why: "Son projet avance.",
+    message: { channel: "whatsapp" as const, content: `Salut ${p.name} !` },
+  })),
+});
+
 const call = (path: string, init: RequestInit = {}, token: string | null = TOKEN) =>
   app.request(`/api${path}`, {
     ...init,
@@ -42,7 +54,7 @@ const call = (path: string, init: RequestInit = {}, token: string | null = TOKEN
 
 beforeEach(async () => {
   db = await testDb();
-  app = createApp({ db, extract, hemy, apiToken: TOKEN, timezone: "Europe/Paris" });
+  app = createApp({ db, extract, hemy, review, apiToken: TOKEN, cronSecret: "secret-de-la-tache", timezone: "Europe/Paris" });
 });
 afterEach(async () => {
   await db.close();
@@ -103,6 +115,31 @@ describe("API", () => {
     expect(await (await call("/drafts")).json()).toEqual([]);
   });
 
+  it("prépare la revue du matin la nuit, et la garde à part des brouillons de la discussion", async () => {
+    await call("/notes", { method: "POST", body: JSON.stringify({ content: "Léa lance un podcast" }) });
+    expect(await (await call("/review")).json()).toEqual({ review: null });
+
+    const cron = (auth?: string) => app.request("/cron/morning-review", { headers: auth ? { authorization: auth } : {} });
+    expect((await cron()).status).toBe(401);
+    expect((await cron("Bearer mauvais")).status).toBe(401);
+    const night = await cron("Bearer secret-de-la-tache");
+    expect(night.status).toBe(200);
+    expect(await night.json()).toMatchObject({ gestures: 1 });
+
+    const { review: morning } = (await (await call("/review")).json()) as {
+      review: { intro: string; items: { person_name: string; action: string; draft: { content: string } | null }[] };
+    };
+    expect(morning.intro).toBe("Belle journée pour prendre des nouvelles.");
+    expect(morning.items).toEqual([
+      expect.objectContaining({ person_name: "Léa", action: "Écris à Léa", draft: expect.objectContaining({ content: "Salut Léa !" }) }),
+    ]);
+    // Le brouillon de la revue ne s'affiche pas dans la discussion.
+    expect(await (await call("/drafts")).json()).toEqual([]);
+
+    const teasers = (await (await call("/review/upcoming?days=3")).json()) as { day: string; body: string | null }[];
+    expect(teasers).toHaveLength(3);
+  });
+
   it("renvoie une erreur lisible quand l'analyse échoue, sans perdre la note", async () => {
     const failing = createApp({
       db,
@@ -110,6 +147,7 @@ describe("API", () => {
         throw new Error("Claude indisponible");
       },
       hemy,
+      review,
       apiToken: TOKEN,
       timezone: "Europe/Paris",
     });

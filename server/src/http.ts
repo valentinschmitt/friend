@@ -12,12 +12,16 @@ import { isoDate, longFrenchDate } from "./memory/dates.js";
 import { discardDraft, listDrafts, markDraftSent } from "./memory/drafts.js";
 import { ingestNote, NoteProcessingError, processNote, type Extractor } from "./memory/notes.js";
 import { getPerson, getUpcoming, listPeople } from "./memory/queries.js";
+import { ensureReview, getReview, reviewTeasers, type Reviewer } from "./memory/reviews.js";
 
 export interface AppDeps {
   db: Db;
   extract: Extractor;
   hemy: HemyChat;
+  review: Reviewer;
   apiToken: string;
+  /** Secret envoyé par la tâche planifiée de Vercel (variable CRON_SECRET). */
+  cronSecret?: string;
   timezone: string;
 }
 
@@ -43,9 +47,26 @@ async function readJson<T extends z.ZodType>(c: Context, schema: T): Promise<z.i
 export function createApp(deps: AppDeps) {
   const { db } = deps;
   const today = () => isoDate(new Date(), deps.timezone);
+  const prepareReview = (refresh = false) =>
+    ensureReview(db, deps.review, { day: today(), dayLong: longFrenchDate(new Date(), deps.timezone), refresh });
   const app = new Hono();
 
   app.get("/health", (c) => c.json({ ok: true }));
+
+  // Tâche planifiée (vercel.json) : prépare la revue du matin pendant la nuit, pour qu'elle
+  // soit prête quand la notification tombe. Ne renvoie pas son contenu.
+  app.get("/cron/morning-review", async (c) => {
+    const allowed = [deps.cronSecret, deps.apiToken].filter(Boolean).map((t) => `Bearer ${t}`);
+    if (!allowed.includes(c.req.header("authorization") ?? "")) return c.json({ error: "Non autorisé" }, 401);
+    try {
+      const review = await prepareReview();
+      console.log(`Revue du ${review.day} prête : ${review.items.length} geste(s)`);
+      return c.json({ day: review.day, gestures: review.items.length });
+    } catch (err) {
+      console.error("Revue du matin impossible :", err);
+      return c.json({ error: errorMessage(err) }, 502);
+    }
+  });
 
   const api = new Hono();
   api.use("*", bearerAuth({ token: deps.apiToken }));
@@ -194,8 +215,24 @@ export function createApp(deps: AppDeps) {
     return c.json(await listMessages(db, id));
   });
 
+  // ── Revue du matin ───────────────────────────────────────────────────────
+  api.get("/review", async (c) => c.json({ review: await getReview(db, today()) }));
+
+  api.post("/review", async (c) => {
+    const body = await readJson(c, z.object({ refresh: z.boolean().default(false) }).default({ refresh: false }));
+    if (body instanceof Response) return body;
+    return c.json({ review: await prepareReview(body.refresh) });
+  });
+
+  /** Le texte des notifications des prochains jours, que le téléphone programme à l'avance. */
+  api.get("/review/upcoming", async (c) => {
+    const days = Number(c.req.query("days") ?? 14);
+    return c.json(await reviewTeasers(db, today(), Number.isFinite(days) ? Math.min(Math.max(Math.round(days), 1), 31) : 14));
+  });
+
   // ── Brouillons ───────────────────────────────────────────────────────────
-  api.get("/drafts", async (c) => c.json(await listDrafts(db)));
+  // Ceux de la discussion seulement : les brouillons de la revue sont dans l'écran Aujourd'hui.
+  api.get("/drafts", async (c) => c.json(await listDrafts(db, { fromChat: true })));
 
   api.post("/drafts/:id/sent", async (c) => {
     const id = c.req.param("id");
