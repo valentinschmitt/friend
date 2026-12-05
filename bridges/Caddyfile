@@ -1,0 +1,10 @@
+# Caddy obtient et renouvelle tout seul le certificat HTTPS (Let's Encrypt).
+# Seule l'API client de Matrix est exposée : pas de fédération avec d'autres serveurs.
+{$MATRIX_DOMAIN} {
+	header /.well-known/matrix/* Content-Type application/json
+	header /.well-known/matrix/* Access-Control-Allow-Origin *
+	respond /.well-known/matrix/client `{"m.homeserver":{"base_url":"https://{$MATRIX_DOMAIN}"}}`
+
+	reverse_proxy /_matrix/* synapse:8008
+	reverse_proxy /_synapse/client/* synapse:8008
+}

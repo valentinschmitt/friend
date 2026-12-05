@@ -11,12 +11,15 @@ export interface Draft {
   channel: DraftChannel;
   content: string;
   rationale: string | null;
-  status: "pending" | "sent" | "discarded";
+  status: "pending" | "sending" | "sent" | "discarded";
   created_at: string;
+  /** Une conversation de cette messagerie est reliée à la personne : Hemy peut envoyer lui-même, sur ton appui. */
+  bridged: boolean;
 }
 
 const DRAFT_SELECT = /* sql */ `
-  SELECT d.id, d.person_id, p.name AS person_name, p.handles, d.channel, d.content, d.rationale, d.status, d.created_at
+  SELECT d.id, d.person_id, p.name AS person_name, p.handles, d.channel, d.content, d.rationale, d.status, d.created_at,
+         EXISTS (SELECT 1 FROM channels ch WHERE ch.person_id = d.person_id AND ch.network = d.channel AND NOT ch.is_group) AS bridged
   FROM drafts d JOIN persons p ON p.id = d.person_id
 `;
 
@@ -50,7 +53,8 @@ export async function getDrafts(db: Queryable, ids: string[]): Promise<Draft[]> 
 }
 
 /**
- * "Envoyé" veut dire : tu as appuyé sur Envoyer et l'appli de messagerie s'est ouverte.
+ * "Envoyé" veut dire : tu as appuyé sur Envoyer et l'appli de messagerie s'est ouverte
+ * (ou la passerelle a envoyé le message).
  * On le note comme un échange, pour que Hemy sache que tu as pris des nouvelles.
  */
 export async function markDraftSent(db: Queryable, id: string, finalContent?: string): Promise<Draft | null> {

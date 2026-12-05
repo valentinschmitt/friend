@@ -5,6 +5,8 @@ import { createDraft, DRAFT_CHANNELS, type Draft } from "../memory/drafts.js";
 import { describeSummary } from "../memory/ingest.js";
 import { ingestNote, type Extractor } from "../memory/notes.js";
 import { getPerson, getUpcoming, listPeople, searchMemory, searchPeople } from "../memory/queries.js";
+import { recentMessages } from "../messaging/service.js";
+import { NETWORK_LABELS } from "../messaging/sync.js";
 
 export interface ToolDeps {
   db: Db;
@@ -108,6 +110,20 @@ export function buildHemyTools(deps: ToolDeps, turn: TurnState) {
         });
         turn.drafts.push(draft);
         return `Brouillon créé pour ${person.name}. Il s'affiche sous ta réponse avec un bouton Envoyer.`;
+      },
+    }),
+
+    betaZodTool({
+      name: "recent_messages",
+      description:
+        "Les derniers messages échangés avec une personne sur ses messageries (WhatsApp, SMS…), quand l'utilisateur a choisi de suivre cette conversation. Utile avant de rédiger une réponse, pour reprendre le fil et le ton sans redemander ce qui a déjà été dit.",
+      inputSchema: z.object({ person_id: z.string() }),
+      run: async ({ person_id }) => {
+        const messages = await recentMessages(db, person_id).catch(() => []);
+        if (messages.length === 0) return "Aucune conversation suivie avec cette personne, ou aucun message récent.";
+        return messages
+          .map((m) => `[${new Date(m.sent_at).toISOString().slice(0, 16).replace("T", " ")} UTC, ${NETWORK_LABELS[m.network] ?? m.network}] ${m.from_me ? "Moi" : (m.sender_name ?? "Elle/lui")} : ${m.body}`)
+          .join("\n");
       },
     }),
 

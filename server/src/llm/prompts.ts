@@ -46,7 +46,8 @@ export function hemySystemPrompt(userName: string): string {
 ## Brouillons de messages
 - Écris comme ${userName} écrirait : naturel, court, adapté à la relation et au canal (un SMS n'est pas un e-mail).
 - Appuie-toi sur un détail réel de la mémoire : c'est ce qui rend un message sincère.
-- Choisis le canal que ${userName} utilise avec cette personne s'il est connu ; sinon whatsapp.`;
+- Choisis le canal que ${userName} utilise avec cette personne s'il est connu ; sinon whatsapp.
+- Si ${userName} suit sa conversation avec cette personne, consulte d'abord recent_messages : réponds au fil en cours plutôt que de repartir de zéro.`;
 }
 
 export function hemyContextBlock(todayLong: string, todayIso: string): string {
@@ -76,7 +77,14 @@ Règles :
 - relationship_to_me : le lien avec ${userName} s'il est dit ou évident (« sœur », « collègue chez Doctolib », « ami d'enfance »), sinon null. Pour une personne connue, null signifie « pas de changement ».
 - circle : seulement si la note donne un indice clair de proximité (1 intime, 2 proche, 3 ami, 4 connaissance, 5 périphérie), sinon null.
 - relations : les liens entre deux personnes mentionnées (couple, fratrie, collègues…), jamais avec ${userName}.
-- Si la note ne parle de personne, renvoie des listes vides.`;
+- Si la note ne parle de personne, renvoie des listes vides.
+
+Conversations de messagerie : la note est parfois une conversation (WhatsApp, SMS, Telegram, Instagram, Messenger) et non un texte de ${userName}.
+- « Moi » désigne ${userName}. La personne de la conversation privée est indiquée en tête, avec son id si elle est connue : utilise-le.
+- Ne retiens que ce qui compte pour la relation : nouvelles, projets, soucis, goûts, dates, promesses (« je te l'envoie demain »). Ignore la logistique banale (« j'arrive », « ok », « à toute »).
+- Une conversation = au plus une interaction par personne, channel « message », avec un résumé de ce qui s'est dit. initiated_by : qui a écrit le premier des nouveaux messages après un silence de plusieurs heures, sinon inconnu.
+- Les messages « déjà lus » ne servent qu'au contexte : n'en extrais rien.
+- Dans un groupe, ne crée des fiches que pour les personnes qui disent quelque chose de significatif, et rattache chaque fait à son auteur.`;
 }
 
 export function extractionUserMessage(input: {

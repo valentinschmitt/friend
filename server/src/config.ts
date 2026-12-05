@@ -13,4 +13,9 @@ export const config = {
   model: process.env.HEMY_MODEL || "claude-opus-5-5",
   timezone: process.env.HEMY_TIMEZONE || "Europe/Paris",
   userName: process.env.HEMY_USER_NAME || "moi",
+  /** Le serveur Matrix et ses passerelles (dossier bridges/). Vide → messageries désactivées. */
+  matrixUrl: process.env.MATRIX_HOMESERVER_URL || undefined,
+  matrixToken: process.env.MATRIX_ACCESS_TOKEN || undefined,
+  /** Les messages des conversations suivies sont effacés après ce nombre de jours. */
+  messagesRetentionDays: Math.max(1, Number(process.env.HEMY_MESSAGES_RETENTION_DAYS || 30)),
 };

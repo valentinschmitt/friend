@@ -1,0 +1,91 @@
+# Le serveur Matrix de Hemy et ses passerelles vers les messageries.
+# Ne lance pas ce fichier directement la première fois : ./setup.sh prépare tout.
+name: hemy-bridges
+
+x-bridge: &bridge
+  restart: unless-stopped
+  depends_on: [synapse]
+  environment:
+    UID: "1337"
+    GID: "1337"
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: matrix
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?lance ./setup.sh}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "matrix"]
+      interval: 5s
+      retries: 20
+
+  synapse:
+    image: matrixdotorg/synapse:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./data/synapse:/data
+      - ./data/appservices:/appservices:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8008/health"]
+      interval: 10s
+      retries: 30
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      MATRIX_DOMAIN: ${MATRIX_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data/caddy:/data
+
+  whatsapp:
+    <<: *bridge
+    image: dock.mau.dev/mautrix/whatsapp:latest
+    profiles: [whatsapp]
+    volumes: ["./data/bridges/whatsapp:/data"]
+
+  gmessages:
+    <<: *bridge
+    image: dock.mau.dev/mautrix/gmessages:latest
+    profiles: [gmessages]
+    volumes: ["./data/bridges/gmessages:/data"]
+
+  meta:
+    <<: *bridge
+    image: dock.mau.dev/mautrix/meta:latest
+    profiles: [meta]
+    volumes: ["./data/bridges/meta:/data"]
+
+  telegram:
+    <<: *bridge
+    image: dock.mau.dev/mautrix/telegram:latest
+    profiles: [telegram]
+    volumes: ["./data/bridges/telegram:/data"]
+
+  # Prévient Hemy toutes les 15 minutes : il lit alors les nouveaux messages des
+  # conversations que tu suis et en retient l'essentiel.
+  ticker:
+    image: curlimages/curl:latest
+    restart: unless-stopped
+    profiles: [ticker]
+    environment:
+      HEMY_URL: ${HEMY_URL:-}
+      HEMY_CRON_SECRET: ${HEMY_CRON_SECRET:-}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          curl -sS -m 290 -H "Authorization: Bearer $$HEMY_CRON_SECRET" "$$HEMY_URL/cron/messaging" || true
+          echo
+          sleep 900
+        done

@@ -6,6 +6,7 @@ import { anthropic } from "./llm/client.js";
 import { createClaudeExtractor } from "./llm/extract.js";
 import { createClaudeHemy } from "./llm/hemy.js";
 import { createClaudeReviewer } from "./llm/review.js";
+import { createMatrixClient } from "./messaging/matrix.js";
 
 /** Assemble le serveur réel : base de données, Claude, routes. */
 export async function createHemyApp(): Promise<{ app: Hono; db: Db }> {
@@ -18,14 +19,25 @@ export async function createHemyApp(): Promise<{ app: Hono; db: Db }> {
   }
 
   const db = await openDb({ databaseUrl: config.databaseUrl, pgliteDir: config.pgliteDir });
+  const extract = createClaudeExtractor({ client: anthropic, model: config.model, userName: config.userName, timezone: config.timezone });
   const app = createApp({
     db,
-    extract: createClaudeExtractor({ client: anthropic, model: config.model, userName: config.userName, timezone: config.timezone }),
+    extract,
     hemy: createClaudeHemy({ client: anthropic, model: config.model, userName: config.userName }),
     review: createClaudeReviewer({ client: anthropic, model: config.model, userName: config.userName }),
     apiToken: config.apiToken,
     cronSecret: config.cronSecret,
     timezone: config.timezone,
+    messaging: {
+      client:
+        config.matrixUrl && config.matrixToken
+          ? createMatrixClient({ homeserverUrl: config.matrixUrl, accessToken: config.matrixToken })
+          : undefined,
+      extract,
+      userName: config.userName,
+      timezone: config.timezone,
+      retentionDays: config.messagesRetentionDays,
+    },
   });
   return { app, db };
 }

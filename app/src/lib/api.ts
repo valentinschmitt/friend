@@ -44,8 +44,28 @@ export interface Draft {
   channel: Channel;
   content: string;
   rationale: string | null;
-  status: 'pending' | 'sent' | 'discarded';
+  status: 'pending' | 'sending' | 'sent' | 'discarded';
+  /** Une conversation de cette messagerie est reliée à la personne : Hemy peut envoyer, sur ton appui. Absent sur un ancien serveur. */
+  bridged?: boolean;
 }
+
+/** Une conversation d'une messagerie, vue à travers le serveur Matrix et ses passerelles. */
+export interface MessagingChannel {
+  room_id: string;
+  network: Channel | string;
+  name: string | null;
+  is_group: boolean;
+  person_id: string | null;
+  person_name: string | null;
+  follow: boolean;
+  last_message_at: string | null;
+  last_from_me: boolean | null;
+  pending_messages: number;
+}
+
+export type MessagingStatus =
+  | { enabled: false; channels: [] }
+  | { enabled: true; user_id: string | null; synced_at: string | null; retention_days: number; channels: MessagingChannel[] };
 
 /** La revue du matin : 2 ou 3 gestes proposés par Hemy pour la journée. */
 export interface Review {
@@ -136,4 +156,15 @@ export const api = {
   drafts: () => request<Draft[]>('/drafts'),
   draftSent: (id: string, content: string) => request<Draft>(`/drafts/${id}/sent`, { method: 'POST', body: { content } }),
   draftDiscard: (id: string) => request<void>(`/drafts/${id}/discard`, { method: 'POST' }),
+  /** Envoi par la passerelle : le message part de ton compte, sans ouvrir l'appli de messagerie. */
+  draftSendDirect: (id: string, content: string) => request<Draft>(`/drafts/${id}/send`, { method: 'POST', body: { content } }),
+
+  messaging: () => request<MessagingStatus>('/messaging'),
+  syncMessaging: (digest = false) =>
+    request<{ channels: MessagingChannel[]; digest: { digested: number; failed: number; remaining: number } }>('/messaging/sync', {
+      method: 'POST',
+      body: { digest },
+    }),
+  updateChannel: (roomId: string, patch: { follow?: boolean; person_id?: string | null }) =>
+    request<MessagingChannel>(`/messaging/channels/${encodeURIComponent(roomId)}`, { method: 'PATCH', body: patch }),
 };

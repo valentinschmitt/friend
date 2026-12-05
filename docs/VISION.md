@@ -24,7 +24,10 @@ Ce n'est pas un carnet de contacts. C'est un **agent IA avec une mémoire** : le
  │ Proches : graphe, fiches │              │  ├─ Hemy : agent + outils           │
  │ Brouillons → Envoyer     │              │  └─ Postgres : le graphe social     │
  └──────────────────────────┘              └─────────────────────────────────────┘
-        │ dictée transcrite sur le téléphone          (étape 3) passerelles mautrix ──▶ WhatsApp, Insta…
+        │ dictée transcrite sur le téléphone                     │ HTTPS + jeton
+                                                  ┌────────────────────────────────────┐
+                                                  │ Serveur Matrix (Synapse) + mautrix │──▶ WhatsApp, SMS, Insta…
+                                                  └────────────────────────────────────┘
 ```
 
 - **Capture.** La note est dictée et transcrite sur le téléphone : l'audio ne quitte pas l'appareil. Ensuite, Claude en extrait un format strict : personnes, faits, liens, échanges, engagements, et engagements tenus.
@@ -48,7 +51,13 @@ Ce n'est pas un carnet de contacts. C'est un **agent IA avec une mémoire** : le
 - Rythme idéal par cercle (Dunbar), réglable, et alertes de dérive.
 - Fusion des doublons (« Marc » et « Marc (collègue) »).
 
-### Étape 3 — les messageries
+### Étape 3 — les messageries (en cours)
+- ✅ Serveur Matrix et passerelles prêts à installer sur un petit serveur (`bridges/`, un script).
+- ✅ Hemy liste les conversations, ne lit que celles que tu suis, en retient l'essentiel (une note par conversation, quand elle se calme) et efface les messages après 30 jours.
+- ✅ Liaison automatique conversation → fiche (numéro WhatsApp ou nom), modifiable dans l'appli.
+- ✅ Envoi d'un brouillon par la passerelle, après confirmation ; Hemy peut relire les derniers messages avant de rédiger.
+- À faire : connecter une messagerie depuis l'appli plutôt que depuis Element ; rythme de réponse et réciprocité tirés des messages ; mise à jour des fiches depuis les profils des contacts.
+
 Aucune des messageries visées n'offre d'accès officiel à un compte personnel, sauf Telegram. La voie réaliste pour tout réunir est **Matrix + les passerelles open source mautrix**, la technologie de Beeper, hébergées sur le même serveur que Hemy :
 
 | Messagerie | Passerelle | Remarques |
@@ -58,11 +67,9 @@ Aucune des messageries visées n'offre d'accès officiel à un compte personnel,
 | Telegram | mautrix-telegram | API officielle : la plus fiable. |
 | Instagram, Messenger | mautrix-meta | La plus fragile : Meta peut demander des vérifications. |
 
-Les passerelles sont des programmes qui tournent en continu. Le serveur de Hemy, lui, tourne sur Vercel, qui convient aux étapes 1 et 2. Pour les passerelles, il faudra donc soit un petit serveur dédié, soit les « daemons » Vercel (conteneurs permanents), dont l'offre et le prix restent à évaluer le moment venu.
+Les passerelles sont des programmes qui tournent en continu, ce que Vercel ne permet pas. Elles vivent donc sur un petit serveur dédié (4 Go, quelques euros par mois), avec Synapse et Caddy pour le HTTPS. Le serveur de Hemy reste sur Vercel et lit le serveur Matrix par son API client ; le serveur des passerelles le prévient toutes les 15 minutes. Cette approche est côté serveur, donc elle marchera aussi sur iPhone.
 
-Hemy lit les conversations via Matrix et en extrait la mémoire, exactement comme pour une note. Le bouton Envoyer pourra alors passer par la passerelle, toujours sur ton action. Cette approche est côté serveur, donc elle marchera aussi sur iPhone.
-
-Il faudra choisir ce qu'on garde : les faits extraits seulement, ou l'historique brut. Je recommande les faits seulement, plus une fenêtre glissante de messages récents.
+Ce qu'on garde : les faits extraits, plus une fenêtre glissante de 30 jours de messages, et seulement pour les conversations que tu suis. Le texte des conversations lues est effacé au même rythme. Côté Matrix, les passerelles ne chiffrent pas (le serveur est le tien) : les messages y sont stockés en clair, comme dans la messagerie d'origine.
 
 ### Étape 4 — le raisonnement sur le graphe
 - Santé de chaque relation : fréquence, réciprocité (qui initie), tonalité.

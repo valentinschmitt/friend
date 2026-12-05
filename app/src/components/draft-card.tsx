@@ -8,6 +8,9 @@ import { Button, Card, ErrorText, Muted } from './ui';
 /**
  * Un brouillon proposé par Hemy. Tu peux le retoucher ; "Envoyer" ouvre l'appli de messagerie
  * avec le texte prêt, et c'est toi qui envoies.
+ *
+ * Si la conversation passe par les passerelles (messageries branchées), "Envoyer" envoie
+ * directement depuis ton compte, après confirmation ; "Ouvrir…" garde l'ancien chemin.
  */
 export function DraftCard({ draft, onDone }: { draft: Draft; onDone?: (status: 'sent' | 'discarded') => void }) {
   const c = useColors();
@@ -30,6 +33,31 @@ export function DraftCard({ draft, onDone }: { draft: Draft; onDone?: (status: '
     } finally {
       setBusy(false);
     }
+  }
+
+  async function sendDirect() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.draftSendDirect(draft.id, text);
+      setStatus('sent');
+      onDone?.('sent');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function confirmDirect() {
+    Alert.alert(
+      `Envoyer à ${draft.person_name} ?`,
+      `Le message part tout de suite sur ${CHANNEL_LABELS[draft.channel]}, depuis ton compte.`,
+      [
+        { text: 'Annuler', style: 'cancel' },
+        { text: 'Envoyer', onPress: () => void sendDirect() },
+      ],
+    );
   }
 
   async function discard() {
@@ -65,7 +93,14 @@ export function DraftCard({ draft, onDone }: { draft: Draft; onDone?: (status: '
         <Text style={{ color: c.success, fontWeight: '600' }}>Envoyé ✓</Text>
       ) : (
         <View style={styles.row}>
-          <Button title="Envoyer" onPress={send} loading={busy} small />
+          {draft.bridged ? (
+            <>
+              <Button title="Envoyer" onPress={confirmDirect} loading={busy} small />
+              <Button title={`Ouvrir ${CHANNEL_LABELS[draft.channel]}`} onPress={send} variant="secondary" disabled={busy} small />
+            </>
+          ) : (
+            <Button title="Envoyer" onPress={send} loading={busy} small />
+          )}
           <Button title="Ignorer" onPress={discard} variant="ghost" disabled={busy} small />
         </View>
       )}
@@ -76,5 +111,5 @@ export function DraftCard({ draft, onDone }: { draft: Draft; onDone?: (status: '
 const styles = StyleSheet.create({
   title: { fontSize: 15, fontWeight: '700' },
   input: { borderWidth: 1, borderRadius: 12, padding: 10, fontSize: 15, lineHeight: 21, minHeight: 96, textAlignVertical: 'top' },
-  row: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  row: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
 });

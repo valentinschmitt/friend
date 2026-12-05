@@ -5,6 +5,7 @@ Le compagnon qui t'aide à entretenir tes relations : il se souvient de ce qui s
 ```
 server/   API + mémoire (Node, TypeScript, Postgres) + Hemy (Claude)
 app/      appli mobile Android, portable sur iOS (Expo / React Native)
+bridges/  messageries : serveur Matrix + passerelles mautrix, sur un petit serveur à toi
 docs/     vision et feuille de route
 ```
 
@@ -67,7 +68,7 @@ Le serveur se déploie tel quel sur Vercel, dans la région de Francfort. L'avan
 
 1. Crée un projet Vercel à partir de ce repo, avec **Root Directory : `server`**. Vercel reconnaît l'appli Hono tout seul.
 2. Dans l'onglet **Storage** du projet, ajoute une base **Neon** (Postgres) en région Frankfurt et connecte-la au projet. La variable `DATABASE_URL` est ajoutée automatiquement.
-3. Dans **Settings → Environment Variables**, ajoute `HEMY_API_TOKEN`, `ANTHROPIC_API_KEY` et `HEMY_USER_NAME`. Ajoute aussi `HEMY_TIMEZONE` si tu n'es pas en France, et `CRON_SECRET` (une longue chaîne aléatoire) pour protéger la tâche de nuit.
+3. Dans **Settings → Environment Variables**, ajoute `HEMY_API_TOKEN`, `ANTHROPIC_API_KEY` et `HEMY_USER_NAME`. Ajoute aussi `HEMY_TIMEZONE` si tu n'es pas en France, et `CRON_SECRET` (une longue chaîne aléatoire) pour protéger la tâche de nuit. Pour les messageries, ajoute plus tard `MATRIX_HOMESERVER_URL` et `MATRIX_ACCESS_TOKEN` (voir [bridges/README.md](bridges/README.md)).
 4. Redéploie. Dans l'appli, va dans **Réglages** et mets l'adresse `https://<ton-projet>.vercel.app`.
 
 Les tables sont créées automatiquement au premier appel. Une tâche planifiée (`vercel.json`) prépare la revue du matin chaque nuit, vers 4 ou 5 heures, heure de Paris. L'appli doit pointer sur l'adresse de **production** : les déploiements « preview » sont protégés par la connexion Vercel, et l'appli ne peut pas s'y connecter.
@@ -78,5 +79,7 @@ Les tables sont créées automatiquement au premier appel. Une tâche planifiée
 2. **Proches** : ton cercle par proximité ou par ancienneté du dernier contact, plus ce qui arrive bientôt. Chaque fiche regroupe tout ce que tu sais d'une personne.
 3. **Aujourd'hui** : chaque matin, Hemy passe ton cercle en revue et te propose 2 ou 3 gestes (un anniversaire, des nouvelles à prendre, un lien qui s'éteint), avec un brouillon quand il s'agit d'un message. Une notification t'attend au réveil, à 6h30 par défaut ; l'heure se règle dans **Réglages**. Le téléphone programme lui-même les notifications des 14 prochains jours : elles tombent à l'heure, sans service de notifications à configurer. Elles sont reprogrammées à chaque ouverture de l'appli.
 4. **Hemy** : tu lui parles comme à un ami avisé. Il consulte la mémoire, te conseille et retient ce que tu lui racontes. Il peut aussi te proposer un brouillon : **Envoyer** ouvre WhatsApp, SMS ou Telegram avec le message prêt, et c'est toi qui l'envoies. Pour Instagram et Messenger, le message est copié et il ne reste qu'à le coller.
+
+5. **Messageries** (facultatif) : Hemy lit les conversations WhatsApp, SMS, Telegram, Instagram et Messenger que tu choisis de suivre, en retient l'essentiel et peut envoyer tes brouillons, toujours sur ton appui. Il faut un petit serveur pour les passerelles : tout est expliqué dans [bridges/README.md](bridges/README.md).
 
 Hemy utilise le modèle `claude-opus-5-5`. Si Claude refuse une requête pour une raison de sécurité, l'API la rejoue automatiquement sur un modèle de secours (`fallbacks: "default"`).

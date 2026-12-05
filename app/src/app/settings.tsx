@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Button, Card, ErrorText, Muted, SectionTitle } from '@/components/ui';
@@ -183,6 +184,11 @@ export default function SettingsScreen() {
           (status.ok ? <Text style={{ color: c.success }}>{status.message}</Text> : <ErrorText message={status.message} />)}
       </Card>
       <MorningSettings />
+      <SectionTitle>Messageries</SectionTitle>
+      <Card>
+        <Muted>WhatsApp, SMS, Telegram, Instagram, Messenger : choisis les conversations que Hemy peut lire.</Muted>
+        <Button title="Gérer les messageries" variant="secondary" small onPress={() => router.push('/messaging')} />
+      </Card>
       <Muted>
         Le jeton est rangé dans le coffre-fort chiffré du téléphone. Tes données restent sur ton serveur ; seules les notes et
         questions envoyées à Hemy passent par l’API de Claude.
