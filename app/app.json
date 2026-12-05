@@ -58,6 +58,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "owner": "valentinschmitt88",
+    "extra": {
+      "eas": {
+        "projectId": "dc136c81-7c7a-4975-95d7-09fabfb950d7"
+      }
     }
   }
 }

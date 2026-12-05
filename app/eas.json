@@ -13,7 +13,8 @@
     "preview": {
       "distribution": "internal",
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "image": "latest"
       },
       "env": {
         "EXPO_PUBLIC_HEMY_SERVER_URL": "https://hemy-nine.vercel.app"
