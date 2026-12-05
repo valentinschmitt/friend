@@ -1,13 +1,25 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DraftCard } from '@/components/draft-card';
 import { ErrorText, Muted } from '@/components/ui';
 import { api, type Draft } from '@/lib/api';
 import { conversationStore } from '@/lib/settings';
 import { useColors } from '@/lib/theme';
+
+// Le micro n'existe que dans l'APK ou un development build (pas dans Expo Go).
+let Dictation: {
+  MicButton: ComponentType<{ onText: (text: string, isFinal: boolean) => void; onError: (message: string | null) => void }>;
+  stopDictation: () => void;
+} | null = null;
+try {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  Dictation = require('@/components/voice-dictation');
+} catch {
+  Dictation = null;
+}
 
 interface Bubble {
   id: string;
@@ -33,6 +45,8 @@ export default function ChatScreen() {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Ce qui était déjà écrit avant la dictée : le texte dicté vient s'y ajouter.
+  const typed = useRef('');
 
   // Reprend la dernière conversation et les brouillons pas encore envoyés.
   useEffect(() => {
@@ -71,6 +85,8 @@ export default function ChatScreen() {
   async function send(text: string) {
     const message = text.trim();
     if (!message || sending) return;
+    Dictation?.stopDictation();
+    typed.current = '';
     setInput('');
     setError(null);
     setSending(true);
@@ -148,12 +164,21 @@ export default function ChatScreen() {
       <View style={[styles.composer, { borderTopColor: c.border, backgroundColor: c.card }]}>
         <TextInput
           value={input}
-          onChangeText={setInput}
-          placeholder="Écris à Hemy…"
+          onChangeText={(t) => {
+            typed.current = t;
+            setInput(t);
+          }}
+          placeholder="Écris ou dicte à Hemy…"
           placeholderTextColor={c.muted}
           multiline
           style={[styles.input, { color: c.text, backgroundColor: c.background }]}
         />
+        {Dictation && (
+          <Dictation.MicButton
+            onText={(t) => setInput(`${typed.current}${typed.current && t ? ' ' : ''}${t}`)}
+            onError={setError}
+          />
+        )}
         <Pressable
           accessibilityLabel="Envoyer à Hemy"
           onPress={() => send(input)}
