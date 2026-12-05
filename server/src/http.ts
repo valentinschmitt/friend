@@ -13,6 +13,7 @@ import { discardDraft, listDrafts, markDraftSent } from "./memory/drafts.js";
 import { ingestNote, NoteProcessingError, processNote, type Extractor } from "./memory/notes.js";
 import { getPerson, getUpcoming, listPeople } from "./memory/queries.js";
 import { ensureReview, getReview, reviewTeasers, type Reviewer } from "./memory/reviews.js";
+import { dictationWords, listVocabulary, setVocabulary } from "./memory/vocabulary.js";
 
 export interface AppDeps {
   db: Db;
@@ -184,6 +185,16 @@ export function createApp(deps: AppDeps) {
     return c.json(await getUpcoming(db, today(), Number.isFinite(days) ? Math.min(Math.max(days, 1), 365) : 14));
   });
 
+  // ── Dictée : les mots à bien reconnaître ─────────────────────────────────
+  /** `words` : le lexique saisi dans les réglages ; `names` : les noms et surnoms du cercle. */
+  api.get("/vocabulary", async (c) => c.json(await dictationWords(db)));
+
+  api.put("/vocabulary", async (c) => {
+    const body = await readJson(c, z.object({ words: z.array(z.string().max(80)).max(500) }));
+    if (body instanceof Response) return body;
+    return c.json({ words: await setVocabulary(db, body.words) });
+  });
+
   // ── Discussion avec Hemy ─────────────────────────────────────────────────
   api.post("/chat", async (c) => {
     const body = await readJson(
@@ -202,6 +213,7 @@ export function createApp(deps: AppDeps) {
       tools,
       todayIso: today(),
       todayLong: longFrenchDate(new Date(), deps.timezone),
+      vocabulary: await listVocabulary(db),
     });
     await appendExchange(db, conversationId, body.message, reply);
     return c.json({ conversation_id: conversationId, reply, drafts: turn.drafts });

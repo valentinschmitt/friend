@@ -9,6 +9,8 @@ export interface HemyInput {
   tools: HemyTools;
   todayLong: string;
   todayIso: string;
+  /** Le lexique de la dictée, pour reconnaître les mots mal transcrits. */
+  vocabulary?: string[];
 }
 
 /** Un tour de conversation avec Hemy : il peut appeler ses outils autant que nécessaire, puis répond. */
@@ -17,7 +19,7 @@ export type HemyChat = (input: HemyInput) => Promise<string>;
 export function createClaudeHemy(opts: { client: Anthropic; model: string; userName: string }): HemyChat {
   const system = hemySystemPrompt(opts.userName);
 
-  return async ({ messages, tools, todayLong, todayIso }) => {
+  return async ({ messages, tools, todayLong, todayIso, vocabulary }) => {
     // Le tool runner du SDK fait la boucle : Claude appelle un outil, on exécute, on renvoie
     // le résultat… jusqu'à ce qu'il ait fini. max_iterations évite une boucle sans fin.
     const final = await opts.client.beta.messages.toolRunner({
@@ -30,7 +32,7 @@ export function createClaudeHemy(opts: { client: Anthropic; model: string; userN
       system: [
         // Bloc stable mis en cache ; la date change chaque jour, elle vient après.
         { type: "text", text: system, cache_control: { type: "ephemeral" } },
-        { type: "text", text: hemyContextBlock(todayLong, todayIso) },
+        { type: "text", text: hemyContextBlock(todayLong, todayIso, vocabulary) },
       ],
       tools,
       messages,

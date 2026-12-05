@@ -8,6 +8,7 @@
  *   notes                        tout ce que tu as dicté ou écrit, tel quel (la source)
  *   drafts                       les brouillons de messages proposés par Hemy
  *   reviews                      la revue du matin : 2 ou 3 gestes proposés chaque jour
+ *   vocabulary                   les mots que la dictée écorche (lieux, surnoms…), pour la guider
  *
  * Tu n'es pas dans `persons` : ton lien avec chacun est dans `persons.relationship`.
  */
@@ -116,6 +117,11 @@ CREATE TABLE IF NOT EXISTS reviews (
   day             date PRIMARY KEY,  -- la revue du matin : une par jour
   intro           text NOT NULL,
   items           jsonb NOT NULL,    -- [{person_id, person_name, action, why, draft_id}]
+  created_at      timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS vocabulary (
+  word            text PRIMARY KEY,  -- ex. « Velotte », que la dictée comprend « belote »
   created_at      timestamptz NOT NULL DEFAULT now()
 );
 `;
