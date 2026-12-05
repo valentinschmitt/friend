@@ -46,6 +46,8 @@ Deux façons de l'ouvrir sur le téléphone :
 - **Expo Go** (le plus rapide) : installe Expo Go depuis le Play Store et scanne le QR code. Tout marche, sauf le gros bouton de dictée. Utilise le micro du clavier à la place.
 - **Development build** (dictée intégrée) : branche le téléphone en USB et lance `npx expo run:android`. Il faut Android Studio. Sans Android Studio, `npx eas-cli@latest build --profile development --platform android` fait la compilation dans le cloud.
 
+- **APK autonome** (une vraie appli, sans ordinateur) : `npx eas-cli@latest build --profile preview --platform android`. La compilation se fait dans le cloud d'Expo, avec un compte gratuit. L'APK pointe d'office sur le serveur Vercel ; voir `eas.json` pour changer l'adresse.
+
 Au premier lancement, ouvre **Réglages** (la roue dentée) :
 - l'adresse du serveur est devinée si ton téléphone et ton ordinateur sont sur le même Wi-Fi ;
 - colle le jeton `HEMY_API_TOKEN`, puis touche « Enregistrer et tester ».
