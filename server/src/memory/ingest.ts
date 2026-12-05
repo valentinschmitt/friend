@@ -5,12 +5,37 @@ import type { Extraction } from "./extraction.js";
 const TONE_VALUES = { tres_negatif: -2, negatif: -1, neutre: 0, positif: 1, tres_positif: 2 } as const;
 
 export interface IngestSummary {
-  people: { id: string; name: string; isNew: boolean }[];
+  /** `details` : ce qui a été rangé sur la fiche elle-même (anniversaire, lien, cercle, surnoms). */
+  people: { id: string; name: string; isNew: boolean; details: string[] }[];
   facts: number;
   relations: number;
   interactions: number;
   commitments: number;
   completedCommitments: number;
+}
+
+const CIRCLE_LABELS: Record<number, string> = { 1: "intime", 2: "proche", 3: "ami", 4: "connaissance", 5: "périphérie" };
+
+/** "11-29" → "29 novembre" ; "1990-11-29" → "29 novembre 1990". */
+export function birthdayLabel(birthday: string): string {
+  const full = birthday.length === 5 ? `2000-${birthday}` : birthday;
+  const options: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", timeZone: "UTC" };
+  if (birthday.length !== 5) options.year = "numeric";
+  return new Intl.DateTimeFormat("fr-FR", options).format(new Date(`${full}T00:00:00Z`));
+}
+
+/** Ce qui change sur une fiche, en mots ; `before` absent pour une nouvelle personne. */
+function personDetails(
+  next: { relationship: string | null; circle: number | null; birthday: string | null; aliases: string[] },
+  before?: { relationship: string | null; circle: number | null; birthday: string | null; aliases: string[] },
+): string[] {
+  const details: string[] = [];
+  if (next.birthday && next.birthday !== before?.birthday) details.push(`anniversaire le ${birthdayLabel(next.birthday)}`);
+  if (next.relationship && next.relationship !== before?.relationship) details.push(`lien : ${next.relationship}`);
+  if (next.circle && next.circle !== before?.circle) details.push(`cercle ${next.circle} (${CIRCLE_LABELS[next.circle]})`);
+  const newAliases = next.aliases.filter((a) => !before?.aliases.includes(a));
+  if (newAliases.length) details.push(`surnom${newAliases.length > 1 ? "s" : ""} : ${newAliases.join(", ")}`);
+  return details;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -50,12 +75,15 @@ export async function applyExtraction(
     const birthday = cleanBirthday(p.birthday);
     const aliases = p.aliases.map((a) => a.trim()).filter(Boolean);
 
-    let existing: { id: string; name: string } | undefined;
+    type Row = { id: string; name: string; relationship: string | null; circle: number | null; birthday: string | null; aliases: string[] };
+    let existing: Row | undefined;
     if (p.existing_id && UUID.test(p.existing_id)) {
-      [existing] = await tx.query<{ id: string; name: string }>("SELECT id, name FROM persons WHERE id = $1", [
-        p.existing_id,
-      ]);
+      [existing] = await tx.query<Row>(
+        "SELECT id, name, relationship, circle, birthday, aliases FROM persons WHERE id = $1",
+        [p.existing_id],
+      );
     }
+    const next = { relationship: p.relationship_to_me?.trim() || null, circle, birthday, aliases };
 
     if (existing) {
       // On complète sans effacer : un champ null dans l'extraction ne remplace rien.
@@ -67,18 +95,18 @@ export async function applyExtraction(
            aliases      = ARRAY(SELECT DISTINCT unnest(aliases || $5::text[])),
            updated_at   = now()
          WHERE id = $1`,
-        [existing.id, p.relationship_to_me, circle, birthday, aliases],
+        [existing.id, next.relationship, circle, birthday, aliases],
       );
       idByRef.set(p.ref, existing.id);
-      summary.people.push({ id: existing.id, name: existing.name, isNew: false });
+      summary.people.push({ id: existing.id, name: existing.name, isNew: false, details: personDetails(next, existing) });
     } else {
       const [created] = await tx.query<{ id: string }>(
         `INSERT INTO persons (name, aliases, relationship, circle, birthday)
          VALUES ($1, $2::text[], $3, $4, $5) RETURNING id`,
-        [name, aliases, p.relationship_to_me, circle, birthday],
+        [name, aliases, next.relationship, circle, birthday],
       );
       idByRef.set(p.ref, created!.id);
-      summary.people.push({ id: created!.id, name, isNew: true });
+      summary.people.push({ id: created!.id, name, isNew: true, details: personDetails(next) });
     }
   }
 
@@ -151,4 +179,29 @@ export async function applyExtraction(
   }
 
   return summary;
+}
+
+/**
+ * Le résumé en mots, pour Hemy (outil remember) : tout ce qui a été enregistré, y compris
+ * ce qui est rangé sur la fiche (un anniversaire n'est pas un « fait » mais il est bien retenu).
+ */
+export function describeSummary(summary: IngestSummary): string {
+  const lines = summary.people.map((p) => {
+    const head = p.isNew ? `${p.name} (nouvelle fiche)` : p.name;
+    return p.details.length ? `- ${head} : ${p.details.join(", ")}` : `- ${head}`;
+  });
+  const counts = (
+    [
+      [summary.facts, "fait", "faits"],
+      [summary.interactions, "échange", "échanges"],
+      [summary.commitments, "chose à suivre", "choses à suivre"],
+      [summary.relations, "lien entre personnes", "liens entre personnes"],
+      [summary.completedCommitments, "engagement marqué comme tenu", "engagements marqués comme tenus"],
+    ] as const
+  )
+    .filter(([n]) => n > 0)
+    .map(([n, one, many]) => `${n} ${n > 1 ? many : one}`);
+  const nothing = lines.length === 0 && counts.length === 0;
+  if (nothing) return "Rien n'a été enregistré : le texte ne contenait aucune information exploitable sur une personne.";
+  return ["Enregistré dans la mémoire.", ...lines, ...(counts.length ? [`Et : ${counts.join(", ")}.`] : [])].join("\n");
 }

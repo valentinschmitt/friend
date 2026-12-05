@@ -104,6 +104,13 @@ export default function NoteScreen() {
                 ))}
               </View>
             )}
+            {s.people
+              .filter((p) => p.details?.length)
+              .map((p) => (
+                <Muted key={p.id}>
+                  {p.name} : {p.details!.join(', ')}
+                </Muted>
+              ))}
             <Muted>
               {[
                 s.facts && `${s.facts} fait${s.facts > 1 ? 's' : ''}`,
@@ -113,7 +120,8 @@ export default function NoteScreen() {
                 s.completedCommitments && `${s.completedCommitments} engagement${s.completedCommitments > 1 ? 's' : ''} tenu${s.completedCommitments > 1 ? 's' : ''}`,
               ]
                 .filter(Boolean)
-                .join(' · ') || 'Rien de nouveau à retenir.'}
+                .join(' · ') ||
+                (s.people.some((p) => p.isNew || p.details?.length) ? '' : 'Rien de nouveau à retenir.')}
             </Muted>
           </Card>
         )}

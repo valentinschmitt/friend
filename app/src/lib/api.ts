@@ -56,7 +56,8 @@ export interface ChatMessage {
 export interface NoteResult {
   noteId: string;
   summary: {
-    people: { id: string; name: string; isNew: boolean }[];
+    /** `details` : ce qui a été rangé sur la fiche (anniversaire, lien, cercle, surnoms). Absent sur un ancien serveur. */
+    people: { id: string; name: string; isNew: boolean; details?: string[] }[];
     facts: number;
     relations: number;
     interactions: number;

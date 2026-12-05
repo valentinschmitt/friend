@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "../src/db/client.js";
 import { testDb } from "./helpers.js";
 import { emptyExtraction, type Extraction } from "../src/memory/extraction.js";
+import { describeSummary } from "../src/memory/ingest.js";
 import { ingestNote, NoteProcessingError, processNote, type Extractor } from "../src/memory/notes.js";
 import { extractionContext, getPerson, getUpcoming, listPeople, searchMemory, searchPeople } from "../src/memory/queries.js";
 
@@ -41,6 +42,42 @@ const firstNote: Extraction = {
 };
 
 describe("ingestion d'une note", () => {
+  it("dit ce qui a été rangé sur la fiche, même sans « fait » (bug : un anniversaire semblait perdu)", async () => {
+    const birthdayOnly = (existingId: string | null): Extraction => ({
+      ...emptyExtraction(),
+      people: [
+        { ref: "p1", existing_id: existingId, name: "Laure Sanglard", aliases: [], relationship_to_me: null, circle: null, birthday: "11-29" },
+      ],
+    });
+
+    const first = await ingestNote(db, fixed(birthdayOnly(null)), { content: "L'anniversaire de Laure est le 29 novembre", source: "chat" });
+    expect(first.summary.people).toEqual([
+      expect.objectContaining({ name: "Laure Sanglard", isNew: true, details: ["anniversaire le 29 novembre"] }),
+    ]);
+    expect(describeSummary(first.summary)).toBe("Enregistré dans la mémoire.\n- Laure Sanglard (nouvelle fiche) : anniversaire le 29 novembre");
+
+    // Redire la même chose ne change rien, et le dit ; une info nouvelle sur la fiche est signalée.
+    const laureId = first.summary.people[0]!.id;
+    const again = await ingestNote(db, fixed(birthdayOnly(laureId)), { content: "Laure : anniversaire le 29 novembre", source: "chat" });
+    expect(again.summary.people[0]!.details).toEqual([]);
+    const update: Extraction = {
+      ...emptyExtraction(),
+      people: [{ ref: "p1", existing_id: laureId, name: "Laure", aliases: ["Lolo"], relationship_to_me: "cousine", circle: 2, birthday: null }],
+      facts: [{ person_ref: "p1", category: "travail", content: "Infirmière à Lyon", happened_on: null }],
+    };
+    const third = await ingestNote(db, fixed(update), { content: "Ma cousine Laure (Lolo), infirmière à Lyon", source: "chat" });
+    expect(describeSummary(third.summary)).toBe(
+      "Enregistré dans la mémoire.\n- Laure Sanglard : lien : cousine, cercle 2 (proche), surnom : Lolo\nEt : 1 fait.",
+    );
+    expect(await getPerson(db, laureId)).toMatchObject({ birthday: "11-29", relationship: "cousine", circle: 2 });
+  });
+
+  it("le dit clairement quand rien n'a pu être retenu", () => {
+    expect(describeSummary({ people: [], facts: 0, relations: 0, interactions: 0, commitments: 0, completedCommitments: 0 })).toMatch(
+      /^Rien n'a été enregistré/,
+    );
+  });
+
   it("crée les personnes, faits, relations, échanges et engagements", async () => {
     const { summary } = await ingestNote(db, fixed(firstNote), {
       content: "Café avec Léa hier…",
@@ -75,7 +112,7 @@ describe("ingestion d'une note", () => {
       facts: [{ person_ref: "p1", category: "humeur", content: "Stressée par son préavis", happened_on: null }],
     };
     const res = await ingestNote(db, fixed(second), { content: "n2", source: "text" });
-    expect(res.summary.people).toEqual([{ id: leaId, name: "Léa", isNew: false }]);
+    expect(res.summary.people).toEqual([{ id: leaId, name: "Léa", isNew: false, details: ["surnom : Lili"] }]);
 
     const lea = await getPerson(db, leaId);
     expect(lea!.relationship).toBe("amie de fac");

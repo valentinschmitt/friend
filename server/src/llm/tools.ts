@@ -2,6 +2,7 @@ import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { Db } from "../db/client.js";
 import { createDraft, DRAFT_CHANNELS, type Draft } from "../memory/drafts.js";
+import { describeSummary } from "../memory/ingest.js";
 import { ingestNote, type Extractor } from "../memory/notes.js";
 import { getPerson, getUpcoming, listPeople, searchMemory, searchPeople } from "../memory/queries.js";
 
@@ -81,8 +82,7 @@ export function buildHemyTools(deps: ToolDeps, turn: TurnState) {
       inputSchema: z.object({ text: z.string().describe("L'information à retenir, reformulée") }),
       run: async ({ text }) => {
         const { summary } = await ingestNote(db, deps.extract, { content: text, source: "chat" });
-        const people = summary.people.map((p) => (p.isNew ? `${p.name} (nouveau)` : p.name)).join(", ");
-        return `Retenu. Personnes : ${people || "aucune"} ; ${summary.facts} fait(s), ${summary.interactions} échange(s), ${summary.commitments} engagement(s), ${summary.completedCommitments} engagement(s) clos.`;
+        return describeSummary(summary);
       },
     }),
 
