@@ -90,6 +90,10 @@ describe("API", () => {
     expect(lastHemyInput!.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
     const history = (await (await call(`/conversations/${first.conversation_id}/messages`)).json()) as unknown[];
     expect(history).toHaveLength(4);
+    const conversations = (await (await call("/conversations")).json()) as { id: string; message_count: number; preview: string }[];
+    expect(conversations).toEqual([
+      expect.objectContaining({ id: first.conversation_id, message_count: 4, preview: "Je devrais écrire à qui ?" }),
+    ]);
 
     // Envoyer : le brouillon passe en "envoyé" et compte comme un contact
     const sent = await call(`/drafts/${first.drafts[0]!.id}/sent`, { method: "POST", body: JSON.stringify({ content: "Coucou Léa !!" }) });

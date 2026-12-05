@@ -46,3 +46,28 @@ export async function appendExchange(db: Db, conversationId: string, userMessage
     ]);
   });
 }
+
+export interface ConversationSummary {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+  preview: string | null;
+}
+
+/** Les conversations récentes, la plus active en premier, avec le début du premier message. */
+export async function listConversations(db: Db, limit = 30): Promise<ConversationSummary[]> {
+  return db.query<ConversationSummary>(
+    `SELECT c.id, c.created_at,
+            COALESCE(max(m.created_at), c.created_at) AS updated_at,
+            count(m.id)::int AS message_count,
+            left((SELECT content FROM chat_messages f WHERE f.conversation_id = c.id AND f.role = 'user'
+                  ORDER BY f.created_at, f.id LIMIT 1), 120) AS preview
+       FROM conversations c
+       LEFT JOIN chat_messages m ON m.conversation_id = c.id
+      GROUP BY c.id
+      ORDER BY updated_at DESC
+      LIMIT $1`,
+    [limit],
+  );
+}

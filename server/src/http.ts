@@ -7,7 +7,7 @@ import type { Db } from "./db/client.js";
 import { RefusalError } from "./llm/client.js";
 import type { HemyChat } from "./llm/hemy.js";
 import { buildHemyTools, type TurnState } from "./llm/tools.js";
-import { appendExchange, ensureConversation, historyForModel, listMessages } from "./memory/conversations.js";
+import { appendExchange, ensureConversation, historyForModel, listConversations, listMessages } from "./memory/conversations.js";
 import { isoDate, longFrenchDate } from "./memory/dates.js";
 import { discardDraft, listDrafts, markDraftSent } from "./memory/drafts.js";
 import { ingestNote, NoteProcessingError, processNote, type Extractor } from "./memory/notes.js";
@@ -49,6 +49,11 @@ export function createApp(deps: AppDeps) {
 
   const api = new Hono();
   api.use("*", bearerAuth({ token: deps.apiToken }));
+  api.use("*", async (c, next) => {
+    const started = Date.now();
+    await next();
+    if (c.req.method !== "GET") console.log(`${c.req.method} ${c.req.path} → ${c.res.status} en ${Date.now() - started} ms`);
+  });
 
   api.onError((err, c) => {
     if (err instanceof HTTPException) return err.getResponse(); // ex. 401 du contrôle de jeton
@@ -180,6 +185,8 @@ export function createApp(deps: AppDeps) {
     await appendExchange(db, conversationId, body.message, reply);
     return c.json({ conversation_id: conversationId, reply, drafts: turn.drafts });
   });
+
+  api.get("/conversations", async (c) => c.json(await listConversations(db)));
 
   api.get("/conversations/:id/messages", async (c) => {
     const id = c.req.param("id");
