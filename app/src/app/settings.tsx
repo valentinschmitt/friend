@@ -13,6 +13,7 @@ import {
 } from '@/lib/morning';
 import { getSettings, morningStore, saveSettings } from '@/lib/settings';
 import { useColors } from '@/lib/theme';
+import { setDictationWordsStale } from '@/lib/vocabulary';
 
 /** Réglages de la revue du matin : activée ou non, à quelle heure, et ce qui pourrait la bloquer. */
 function MorningSettings() {
@@ -123,6 +124,72 @@ function MorningSettings() {
   );
 }
 
+/** Les mots que la dictée comprend mal : un quartier, un surnom, un nom de famille rare… */
+function VocabularySettings() {
+  const c = useColors();
+  const [text, setText] = useState('');
+  const [names, setNames] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    api
+      .vocabulary()
+      .then((v) => {
+        setText(v.words.join(', '));
+        setNames(v.names);
+        setLoaded(true);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  async function save() {
+    setSaving(true);
+    setMessage(null);
+    try {
+      const { words } = await api.setVocabulary(text.split(/[,;\n]/));
+      setText(words.join(', '));
+      setDictationWordsStale();
+      setMessage({ ok: true, text: words.length ? 'C’est noté ✓' : 'Lexique vidé.' });
+    } catch (e) {
+      setMessage({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!loaded) return null;
+
+  return (
+    <>
+      <SectionTitle>Dictée</SectionTitle>
+      <Card>
+        <Muted>
+          Les mots que la dictée comprend mal (un lieu, un surnom, un nom de famille…), séparés par des virgules. Elle s’en sert
+          pour mieux les reconnaître, et Hemy pour corriger ceux qui seraient quand même mal transcrits.
+        </Muted>
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder="Ex. : Velotte, Chaprais, Mamoune"
+          placeholderTextColor={c.muted}
+          multiline
+          autoCorrect={false}
+          style={[styles.field, { color: c.text, borderColor: c.border, minHeight: 70, textAlignVertical: 'top' }]}
+        />
+        {names.length > 0 && (
+          <Muted>
+            Déjà reconnus d’office : les {names.length} nom{names.length > 1 ? 's' : ''} et surnoms de ton cercle.
+          </Muted>
+        )}
+        <Button title="Enregistrer" small variant="secondary" onPress={save} loading={saving} />
+        {message && (message.ok ? <Text style={{ color: c.success }}>{message.text}</Text> : <ErrorText message={message.text} />)}
+      </Card>
+    </>
+  );
+}
+
 export default function SettingsScreen() {
   const c = useColors();
   const [serverUrl, setServerUrl] = useState('');
@@ -183,6 +250,7 @@ export default function SettingsScreen() {
           (status.ok ? <Text style={{ color: c.success }}>{status.message}</Text> : <ErrorText message={status.message} />)}
       </Card>
       <MorningSettings />
+      <VocabularySettings />
       <Muted>
         Le jeton est rangé dans le coffre-fort chiffré du téléphone. Tes données restent sur ton serveur ; seules les notes et
         questions envoyées à Hemy passent par l’API de Claude.

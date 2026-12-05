@@ -7,10 +7,13 @@ import { useColors } from '@/lib/theme';
 
 // La dictée utilise un module natif absent d'Expo Go : on ne l'affiche que s'il est disponible
 // (development build). Sinon, le micro du clavier Android fait très bien l'affaire.
-let VoiceDictation: ComponentType<{ onText: (text: string, isFinal: boolean) => void }> | null = null;
+let VoiceDictation: ComponentType<{ value: string; onText: (text: string) => void }> | null = null;
+let stopDictation: () => void = () => undefined;
 try {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  VoiceDictation = require('@/components/voice-dictation').default;
+  const dictation = require('@/components/voice-dictation');
+  VoiceDictation = dictation.default;
+  stopDictation = dictation.stopDictation;
 } catch {
   VoiceDictation = null;
 }
@@ -25,6 +28,7 @@ export default function NoteScreen() {
   const [error, setError] = useState<{ message: string; noteId?: string } | null>(null);
 
   async function save() {
+    stopDictation();
     setSaving(true);
     setError(null);
     setResult(null);
@@ -63,6 +67,7 @@ export default function NoteScreen() {
         {VoiceDictation ? (
           <View style={{ gap: 8 }}>
             <VoiceDictation
+              value={text}
               onText={(t) => {
                 setText(t);
                 setDictated(true);
