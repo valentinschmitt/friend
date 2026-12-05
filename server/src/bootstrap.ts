@@ -1,0 +1,28 @@
+import type { Hono } from "hono";
+import { config } from "./config.js";
+import { openDb, type Db } from "./db/client.js";
+import { createApp } from "./http.js";
+import { anthropic } from "./llm/client.js";
+import { createClaudeExtractor } from "./llm/extract.js";
+import { createClaudeHemy } from "./llm/hemy.js";
+
+/** Assemble le serveur réel : base de données, Claude, routes. */
+export async function createHemyApp(): Promise<{ app: Hono; db: Db }> {
+  if (config.apiToken.length < 16) {
+    throw new Error("HEMY_API_TOKEN manquant ou trop court (16 caractères minimum).");
+  }
+  if (process.env.VERCEL && !config.databaseUrl) {
+    // Sur Vercel, le disque n'est pas conservé : la base embarquée perdrait tout.
+    throw new Error("DATABASE_URL manquant : branche une base Postgres (Neon) au projet Vercel.");
+  }
+
+  const db = await openDb({ databaseUrl: config.databaseUrl, pgliteDir: config.pgliteDir });
+  const app = createApp({
+    db,
+    extract: createClaudeExtractor({ client: anthropic, model: config.model, userName: config.userName, timezone: config.timezone }),
+    hemy: createClaudeHemy({ client: anthropic, model: config.model, userName: config.userName }),
+    apiToken: config.apiToken,
+    timezone: config.timezone,
+  });
+  return { app, db };
+}

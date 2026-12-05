@@ -30,6 +30,7 @@ Ce n'est pas un carnet de contacts. C'est un **agent IA avec une mémoire** : le
 - **Capture.** La note est dictée et transcrite sur le téléphone : l'audio ne quitte pas l'appareil. Ensuite, Claude en extrait un format strict : personnes, faits, liens, échanges, engagements, et engagements tenus.
 - **Mémoire.** Postgres porte le graphe : `persons`, `facts`, `relations`, `interactions`, `commitments`. Chaque élément garde la note d'où il vient. En local, rien à installer grâce à PGlite (Postgres embarqué).
 - **Hemy.** Un agent Claude avec des outils pour lire et enrichir le graphe : chercher, ouvrir une fiche, voir qui on perd de vue, ce qui arrive bientôt, retenir une info, proposer un brouillon. Ses repères (Dunbar, Gottman, Reis, Stafford & Canary…) sont dans `server/src/llm/prompts.ts`, en français, modifiables comme du texte.
+- **Hébergement.** Pour les premières versions, le serveur est sur Vercel (fonctions Node, région Francfort) et la base sur Neon (Postgres managé, Francfort). En local, une base embarquée suffit.
 - **Pourquoi Expo.** Un seul code pour Android aujourd'hui et iOS demain, et du TypeScript partout (appli et serveur).
 
 ## Feuille de route
@@ -56,6 +57,8 @@ Aucune des messageries visées n'offre d'accès officiel à un compte personnel,
 | SMS / RCS | mautrix-gmessages | Passe par Google Messages sur le téléphone Android. |
 | Telegram | mautrix-telegram | API officielle : la plus fiable. |
 | Instagram, Messenger | mautrix-meta | La plus fragile : Meta peut demander des vérifications. |
+
+Les passerelles sont des programmes qui tournent en continu. Le serveur de Hemy, lui, tourne sur Vercel, qui convient aux étapes 1 et 2. Pour les passerelles, il faudra donc soit un petit serveur dédié, soit les « daemons » Vercel (conteneurs permanents), dont l'offre et le prix restent à évaluer le moment venu.
 
 Hemy lit les conversations via Matrix et en extrait la mémoire, exactement comme pour une note. Le bouton Envoyer pourra alors passer par la passerelle, toujours sur ton action. Cette approche est côté serveur, donc elle marchera aussi sur iPhone.
 

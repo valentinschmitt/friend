@@ -57,7 +57,18 @@ cd server
 npm test
 ```
 
-Les tests utilisent une base en mémoire et un faux Claude : ils sont gratuits et ne passent pas par l'API.
+Les tests utilisent une base en mémoire et un faux Claude : ils sont gratuits et ne passent pas par l'API. Pour les lancer contre un vrai Postgres, définis `TEST_DATABASE_URL` : chaque test y crée son propre schéma.
+
+## Héberger le serveur sur Vercel
+
+Le serveur se déploie tel quel sur Vercel, dans la région de Francfort. L'avantage : du HTTPS, un accès depuis n'importe où, et plus besoin de laisser ton ordinateur allumé.
+
+1. Crée un projet Vercel à partir de ce repo, avec **Root Directory : `server`**. Vercel reconnaît l'appli Hono tout seul.
+2. Dans l'onglet **Storage** du projet, ajoute une base **Neon** (Postgres) en région Frankfurt et connecte-la au projet. La variable `DATABASE_URL` est ajoutée automatiquement.
+3. Dans **Settings → Environment Variables**, ajoute `HEMY_API_TOKEN`, `ANTHROPIC_API_KEY` et `HEMY_USER_NAME`. Ajoute aussi `HEMY_TIMEZONE` si tu n'es pas en France.
+4. Redéploie. Dans l'appli, va dans **Réglages** et mets l'adresse `https://<ton-projet>.vercel.app`.
+
+Les tables sont créées automatiquement au premier appel. L'appli doit pointer sur l'adresse de **production** : les déploiements « preview » sont protégés par la connexion Vercel, et l'appli ne peut pas s'y connecter.
 
 ## Comment ça marche
 

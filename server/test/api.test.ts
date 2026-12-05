@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/app.js";
-import { openDb, type Db } from "../src/db/client.js";
+import { createApp } from "../src/http.js";
+import type { Db } from "../src/db/client.js";
+import { testDb } from "./helpers.js";
 import type { HemyChat } from "../src/llm/hemy.js";
 import { emptyExtraction } from "../src/memory/extraction.js";
 import type { Extractor } from "../src/memory/notes.js";
@@ -40,7 +41,7 @@ const call = (path: string, init: RequestInit = {}, token: string | null = TOKEN
   });
 
 beforeEach(async () => {
-  db = await openDb();
+  db = await testDb();
   app = createApp({ db, extract, hemy, apiToken: TOKEN, timezone: "Europe/Paris" });
 });
 afterEach(async () => {

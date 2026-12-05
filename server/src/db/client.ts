@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
+import { attachDatabasePool } from "@vercel/functions";
 import pg from "pg";
 import { SCHEMA } from "./schema.js";
 
@@ -40,6 +41,8 @@ export function pgliteDb(pglite: PGlite): Db {
 /** Vrai serveur Postgres (production). */
 export function postgresDb(url: string): Db {
   const pool = new pg.Pool({ connectionString: url });
+  // Sur Vercel, libère les connexions inutilisées quand la fonction se met en veille.
+  attachDatabasePool(pool);
   return {
     async query<T>(sql: string, params: unknown[] = []) {
       return (await pool.query(sql, params)).rows as T[];
@@ -71,9 +74,17 @@ export function postgresDb(url: string): Db {
 
 /** Ouvre la base et crée les tables qui manquent. Sans argument : base en mémoire (tests). */
 export async function openDb(opts: { databaseUrl?: string; pgliteDir?: string } = {}): Promise<Db> {
-  const db = opts.databaseUrl
-    ? postgresDb(opts.databaseUrl)
-    : pgliteDb(opts.pgliteDir ? new PGlite(opts.pgliteDir) : new PGlite());
+  if (opts.databaseUrl) {
+    const db = postgresDb(opts.databaseUrl);
+    await db.transaction(async (tx) => {
+      // Plusieurs instances peuvent démarrer en même temps (Vercel) : ce verrou
+      // empêche qu'elles créent les tables en parallèle.
+      await tx.query("SELECT pg_advisory_xact_lock(724242)");
+      await tx.query(SCHEMA);
+    });
+    return db;
+  }
+  const db = pgliteDb(opts.pgliteDir ? new PGlite(opts.pgliteDir) : new PGlite());
   await db.exec(SCHEMA);
   return db;
 }

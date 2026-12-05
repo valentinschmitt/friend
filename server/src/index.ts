@@ -1,34 +1,22 @@
-import { serve } from "@hono/node-server";
-import { createApp } from "./app.js";
-import { config } from "./config.js";
-import { openDb } from "./db/client.js";
-import { anthropic } from "./llm/client.js";
-import { createClaudeExtractor } from "./llm/extract.js";
-import { createClaudeHemy } from "./llm/hemy.js";
+import { Hono } from "hono";
+import { createHemyApp } from "./bootstrap.js";
 
-if (config.apiToken.length < 16) {
-  console.error("HEMY_API_TOKEN manquant ou trop court (16 caractères minimum). Voir server/.env.example.");
-  process.exit(1);
-}
+/**
+ * Point d'entrée sur Vercel : Vercel détecte une appli Hono exportée par défaut.
+ * Le serveur est assemblé une fois par instance, et chaque requête attend qu'il soit prêt.
+ * En local, c'est `src/dev.ts` qui sert (npm run dev).
+ */
+const ready = createHemyApp();
+ready.catch((err) => console.error("Démarrage impossible :", err));
 
-const db = await openDb({ databaseUrl: config.databaseUrl, pgliteDir: config.pgliteDir });
-
-const app = createApp({
-  db,
-  extract: createClaudeExtractor({ client: anthropic, model: config.model, userName: config.userName, timezone: config.timezone }),
-  hemy: createClaudeHemy({ client: anthropic, model: config.model, userName: config.userName }),
-  apiToken: config.apiToken,
-  timezone: config.timezone,
+const app = new Hono();
+app.all("*", async (c) => {
+  try {
+    const { app: hemy } = await ready;
+    return hemy.fetch(c.req.raw);
+  } catch (err) {
+    return c.json({ error: `Serveur mal configuré : ${err instanceof Error ? err.message : String(err)}` }, 500);
+  }
 });
 
-// 0.0.0.0 : accessible depuis ton téléphone sur le même Wi-Fi.
-serve({ fetch: app.fetch, port: config.port, hostname: "0.0.0.0" }, (info) => {
-  console.log(`Hemy écoute sur le port ${info.port} (base : ${config.databaseUrl ? "Postgres" : config.pgliteDir})`);
-});
-
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.on(signal, async () => {
-    await db.close();
-    process.exit(0);
-  });
-}
+export default app;

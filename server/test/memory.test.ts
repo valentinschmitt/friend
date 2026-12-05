@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { openDb, type Db } from "../src/db/client.js";
+import type { Db } from "../src/db/client.js";
+import { testDb } from "./helpers.js";
 import { emptyExtraction, type Extraction } from "../src/memory/extraction.js";
 import { ingestNote, NoteProcessingError, processNote, type Extractor } from "../src/memory/notes.js";
 import { extractionContext, getPerson, getUpcoming, listPeople, searchMemory, searchPeople } from "../src/memory/queries.js";
 
 let db: Db;
 beforeEach(async () => {
-  db = await openDb(); // base PGlite en mémoire, neuve pour chaque test
+  db = await testDb();
 });
 afterEach(async () => {
   await db.close();
