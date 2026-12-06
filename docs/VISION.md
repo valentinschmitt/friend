@@ -50,6 +50,7 @@ Ce n'est pas un carnet de contacts. C'est un **agent IA avec une mémoire** : le
 - Portrait de chaque personne, résumé et tenu à jour par Hemy.
 - Rythme idéal par cercle (Dunbar), réglable, et alertes de dérive.
 - Fusion des doublons (« Marc » et « Marc (collègue) »).
+- ✅ Conversation à voix haute et tour du cercle : Hemy passe tes relations en revue une par une, de vive voix, et reprend là où il s'était arrêté. La voix est celle du téléphone ; une voix plus naturelle (ElevenLabs, par exemple) pourra venir ensuite, au prix d'un service payant qui reçoit le texte des réponses.
 
 ### Étape 3 — les messageries (en cours)
 - ✅ Serveur Matrix et passerelles prêts à installer sur un petit serveur (`bridges/`, un script).

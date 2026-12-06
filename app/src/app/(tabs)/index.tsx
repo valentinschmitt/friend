@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useNavigation } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -37,6 +37,7 @@ const SUGGESTIONS = [
 export default function ChatScreen() {
   const c = useColors();
   const navigation = useNavigation();
+  const router = useRouter();
   const headerHeight = useHeaderHeight();
   const list = useRef<FlatList<Bubble>>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -79,8 +80,18 @@ export default function ChatScreen() {
           <Ionicons name="create-outline" size={22} color={c.muted} />
         </Pressable>
       ),
+      headerRight: () => (
+        <View style={{ flexDirection: 'row' }}>
+          <Pressable accessibilityLabel="Parler à Hemy à voix haute" onPress={() => router.push('/talk')} style={{ paddingHorizontal: 10 }}>
+            <Ionicons name="headset-outline" size={22} color={c.muted} />
+          </Pressable>
+          <Pressable accessibilityLabel="Réglages" onPress={() => router.push('/settings')} style={{ paddingLeft: 10, paddingRight: 16 }}>
+            <Ionicons name="settings-outline" size={22} color={c.muted} />
+          </Pressable>
+        </View>
+      ),
     });
-  }, [navigation, newConversation, c.muted]);
+  }, [navigation, newConversation, router, c.muted]);
 
   async function send(text: string) {
     const message = text.trim();
@@ -123,6 +134,12 @@ export default function ChatScreen() {
             <Muted style={{ textAlign: 'center' }}>
               Raconte-moi tes nouvelles, demande-moi qui appeler, ou fais-toi aider pour un message.
             </Muted>
+            <Pressable
+              onPress={() => router.push('/talk?tour=1')}
+              style={[styles.suggestion, styles.talk, { borderColor: c.accent, backgroundColor: c.card }]}>
+              <Ionicons name="headset-outline" size={20} color={c.accent} />
+              <Text style={{ color: c.text, flex: 1 }}>Faire le tour de mes relations, à voix haute</Text>
+            </Pressable>
             {SUGGESTIONS.map((s) => (
               <Pressable key={s} onPress={() => send(s)} style={[styles.suggestion, { borderColor: c.border, backgroundColor: c.card }]}>
                 <Text style={{ color: c.text }}>{s}</Text>
@@ -189,6 +206,7 @@ const styles = StyleSheet.create({
   empty: { flex: 1, justifyContent: 'center', alignItems: 'stretch', gap: 12, paddingVertical: 32 },
   hello: { fontSize: 28, fontWeight: '700', textAlign: 'center' },
   suggestion: { borderWidth: 1, borderRadius: 14, padding: 12 },
+  talk: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   bubble: { maxWidth: '85%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
   bubbleText: { fontSize: 16, lineHeight: 22 },
   thinking: { flexDirection: 'row', gap: 8, alignItems: 'center' },
