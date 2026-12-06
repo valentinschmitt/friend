@@ -80,6 +80,16 @@ Les tables sont créées automatiquement au premier appel. Une tâche planifiée
 3. **Aujourd'hui** : chaque matin, Hemy passe ton cercle en revue et te propose 2 ou 3 gestes (un anniversaire, des nouvelles à prendre, un lien qui s'éteint), avec un brouillon quand il s'agit d'un message. Une notification t'attend au réveil, à 6h30 par défaut ; l'heure se règle dans **Réglages**. Le téléphone programme lui-même les notifications des 14 prochains jours : elles tombent à l'heure, sans service de notifications à configurer. Elles sont reprogrammées à chaque ouverture de l'appli.
 4. **Hemy** : tu lui parles comme à un ami avisé. Il consulte la mémoire, te conseille et retient ce que tu lui racontes. Il peut aussi te proposer un brouillon : **Envoyer** ouvre WhatsApp, SMS ou Telegram avec le message prêt, et c'est toi qui l'envoies. Pour Instagram et Messenger, le message est copié et il ne reste qu'à le coller.
 
+   **À voix haute** : le casque en haut de la discussion ouvre une conversation sans les mains. Tu parles, Hemy répond de vive voix, puis le micro se rouvre tout seul ; toucher le bouton pendant qu'il parle lui coupe la parole. « Faire le tour de mes relations » lance le **tour du cercle** : Hemy passe tes proches en revue un par un, des plus proches aux plus lointains, te demande des nouvelles, retient ce que tu lui dis et propose un geste quand il s'impose. Tu peux t'arrêter quand tu veux : le tour reprend là où il s'était arrêté, et une personne vue il y a plus de 30 jours repasse dans le tour. La voix est celle du téléphone (synthèse vocale d'Android) : pour une voix plus naturelle, installe une voix française « améliorée » dans les réglages de synthèse vocale d'Android. Il faut l'APK ou un development build.
+
 5. **Messageries** (facultatif) : Hemy lit les conversations WhatsApp, SMS, Telegram, Instagram et Messenger que tu choisis de suivre, en retient l'essentiel et peut envoyer tes brouillons, toujours sur ton appui. Il faut un petit serveur pour les passerelles : tout est expliqué dans [bridges/README.md](bridges/README.md).
 
-Hemy utilise le modèle `claude-opus-5-5`. Si Claude refuse une requête pour une raison de sécurité, l'API la rejoue automatiquement sur un modèle de secours (`fallbacks: "default"`).
+Hemy utilise un modèle par tâche, pour ne payer le plus cher que là où il se voit :
+
+| Tâche | Modèle par défaut | Variable |
+|---|---|---|
+| Discussion, écrite ou à voix haute | `claude-sonnet-5-5` | `HEMY_CHAT_MODEL` |
+| Notes et messages rangés dans la mémoire | `claude-sonnet-5-5` | `HEMY_EXTRACT_MODEL` |
+| Revue du matin (un appel par jour) | `claude-opus-5-5` | `HEMY_REVIEW_MODEL` |
+
+`HEMY_MODEL` impose un même modèle à toutes les tâches qui n'ont pas leur propre variable. Pour l'extraction, `claude-haiku-5-5` coûte environ 20 fois moins cher que Sonnet : à essayer sur quelques vraies notes avant de l'adopter. La conversation est mise en cache : pendant un long échange, l'historique déjà envoyé est relu depuis le cache plutôt que repayé. Si Claude refuse une requête pour une raison de sécurité, l'API la rejoue automatiquement sur un modèle de secours (`fallbacks: "default"`), sauf avec Haiku, qui n'en a pas.

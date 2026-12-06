@@ -19,12 +19,12 @@ export async function createHemyApp(): Promise<{ app: Hono; db: Db }> {
   }
 
   const db = await openDb({ databaseUrl: config.databaseUrl, pgliteDir: config.pgliteDir });
-  const extract = createClaudeExtractor({ client: anthropic, model: config.model, userName: config.userName, timezone: config.timezone });
+  const extract = createClaudeExtractor({ client: anthropic, model: config.models.extract, userName: config.userName, timezone: config.timezone });
   const app = createApp({
     db,
     extract,
-    hemy: createClaudeHemy({ client: anthropic, model: config.model, userName: config.userName }),
-    review: createClaudeReviewer({ client: anthropic, model: config.model, userName: config.userName }),
+    hemy: createClaudeHemy({ client: anthropic, model: config.models.chat, userName: config.userName }),
+    review: createClaudeReviewer({ client: anthropic, model: config.models.review, userName: config.userName }),
     apiToken: config.apiToken,
     cronSecret: config.cronSecret,
     timezone: config.timezone,
