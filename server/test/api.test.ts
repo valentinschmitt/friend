@@ -98,8 +98,11 @@ describe("API", () => {
     expect(first.reply).toBe("Je t'ai préparé un message pour Léa.");
     expect(first.drafts).toEqual([expect.objectContaining({ person_name: "Léa", channel: "whatsapp" })]);
 
-    await call("/chat", { method: "POST", body: JSON.stringify({ message: "Merci !", conversation_id: first.conversation_id }) });
+    expect(lastHemyInput!.voice).toBe(false);
+    await call("/chat", { method: "POST", body: JSON.stringify({ message: "Merci !", conversation_id: first.conversation_id, voice: true }) });
     expect(lastHemyInput!.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(lastHemyInput!.voice).toBe(true);
+    expect(lastHemyInput!.tools.map((t) => t.name)).toContain("tour_next");
     const history = (await (await call(`/conversations/${first.conversation_id}/messages`)).json()) as unknown[];
     expect(history).toHaveLength(4);
     const conversations = (await (await call("/conversations")).json()) as { id: string; message_count: number; preview: string }[];

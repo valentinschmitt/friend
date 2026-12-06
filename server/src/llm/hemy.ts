@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { FALLBACK_PARAMS, RefusalError } from "./client.js";
-import { hemyContextBlock, hemySystemPrompt } from "./prompts.js";
+import { hemyContextBlock, hemySystemPrompt, hemyVoiceBlock } from "./prompts.js";
 import type { HemyTools } from "./tools.js";
 
 export interface HemyInput {
@@ -11,6 +11,8 @@ export interface HemyInput {
   todayIso: string;
   /** Le lexique de la dictée, pour reconnaître les mots mal transcrits. */
   vocabulary?: string[];
+  /** Conversation à voix haute : réponses courtes, faites pour être écoutées. */
+  voice?: boolean;
 }
 
 /** Un tour de conversation avec Hemy : il peut appeler ses outils autant que nécessaire, puis répond. */
@@ -18,8 +20,9 @@ export type HemyChat = (input: HemyInput) => Promise<string>;
 
 export function createClaudeHemy(opts: { client: Anthropic; model: string; userName: string }): HemyChat {
   const system = hemySystemPrompt(opts.userName);
+  const voiceBlock = hemyVoiceBlock(opts.userName);
 
-  return async ({ messages, tools, todayLong, todayIso, vocabulary }) => {
+  return async ({ messages, tools, todayLong, todayIso, vocabulary, voice }) => {
     // Le tool runner du SDK fait la boucle : Claude appelle un outil, on exécute, on renvoie
     // le résultat… jusqu'à ce qu'il ait fini. max_iterations évite une boucle sans fin.
     const final = await opts.client.beta.messages.toolRunner({
@@ -33,6 +36,7 @@ export function createClaudeHemy(opts: { client: Anthropic; model: string; userN
         // Bloc stable mis en cache ; la date change chaque jour, elle vient après.
         { type: "text", text: system, cache_control: { type: "ephemeral" } },
         { type: "text", text: hemyContextBlock(todayLong, todayIso, vocabulary) },
+        ...(voice ? [{ type: "text" as const, text: voiceBlock }] : []),
       ],
       tools,
       messages,

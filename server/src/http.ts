@@ -253,7 +253,12 @@ export function createApp(deps: AppDeps) {
   api.post("/chat", async (c) => {
     const body = await readJson(
       c,
-      z.object({ message: z.string().trim().min(1), conversation_id: z.uuid().nullable().optional() }),
+      z.object({
+        message: z.string().trim().min(1),
+        conversation_id: z.uuid().nullable().optional(),
+        /** Vrai depuis l'écran « Parler à Hemy » : la réponse sera lue à voix haute. */
+        voice: z.boolean().optional(),
+      }),
     );
     if (body instanceof Response) return body;
 
@@ -268,6 +273,7 @@ export function createApp(deps: AppDeps) {
       todayIso: today(),
       todayLong: longFrenchDate(new Date(), deps.timezone),
       vocabulary: await listVocabulary(db),
+      voice: body.voice ?? false,
     });
     await appendExchange(db, conversationId, body.message, reply);
     return c.json({ conversation_id: conversationId, reply, drafts: turn.drafts });
