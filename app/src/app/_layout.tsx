@@ -90,6 +90,7 @@ export default function RootLayout() {
         <Stack.Screen name="person/[id]" options={{ title: '' }} />
         <Stack.Screen name="settings" options={{ title: 'Réglages' }} />
         <Stack.Screen name="messaging" options={{ title: 'Messageries' }} />
+        <Stack.Screen name="talk" options={{ title: 'Parler à Hemy' }} />
       </Stack>
       <MorningNotifications />
     </>

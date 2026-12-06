@@ -9,10 +9,16 @@ import Anthropic from "@anthropic-ai/sdk";
  */
 export const anthropic = new Anthropic();
 
-export const FALLBACK_PARAMS = {
+const FALLBACK_PARAMS = {
   betas: ["server-side-fallback-2026-07-01"],
   fallbacks: "default",
 } as const;
+
+/** Les paramètres de repli pour ce modèle. Haiku n'en a pas : il renvoie alors son refus tel quel. */
+export function fallbackParams(model: string): { betas: string[]; fallbacks?: "default" } {
+  if (model.includes("haiku")) return { betas: [] };
+  return { betas: [...FALLBACK_PARAMS.betas], fallbacks: FALLBACK_PARAMS.fallbacks };
+}
 
 export class RefusalError extends Error {
   constructor(category: string | null | undefined) {

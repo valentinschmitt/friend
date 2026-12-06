@@ -9,6 +9,7 @@
  *   drafts                       les brouillons de messages proposés par Hemy
  *   reviews                      la revue du matin : 2 ou 3 gestes proposés chaque jour
  *   vocabulary                   les mots que la dictée écorche (lieux, surnoms…), pour la guider
+ *   persons.reviewed_at          le tour du cercle : qui a déjà été passé en revue avec Hemy
  *   channels ──< channel_messages  les conversations des messageries (via Matrix) et,
  *                                pour celles que tu suis, les messages récents
  *
@@ -160,4 +161,7 @@ CREATE TABLE IF NOT EXISTS vocabulary (
   word            text PRIMARY KEY,  -- ex. « Velotte », que la dictée comprend « belote »
   created_at      timestamptz NOT NULL DEFAULT now()
 );
+
+-- Le tour du cercle : la dernière fois que tu as parlé de cette personne avec Hemy, en passant tout le monde en revue.
+ALTER TABLE persons ADD COLUMN IF NOT EXISTS reviewed_at timestamptz;
 `;

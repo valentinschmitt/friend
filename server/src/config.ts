@@ -10,7 +10,18 @@ export const config = {
   /** Vide → Postgres embarqué (PGlite) dans `pgliteDir`. */
   databaseUrl: process.env.DATABASE_URL || undefined,
   pgliteDir: process.env.PGLITE_DIR || "./data/pglite",
-  model: process.env.HEMY_MODEL || "claude-opus-5-5",
+  /**
+   * Un modèle par tâche, pour ne payer le plus cher que là où il se voit (voir .env.example).
+   * HEMY_MODEL, s'il est défini, s'applique à toutes les tâches qui n'ont pas leur propre réglage.
+   */
+  models: {
+    /** La discussion avec Hemy, écrite ou à voix haute : rapide et à moitié prix. */
+    chat: process.env.HEMY_CHAT_MODEL || process.env.HEMY_MODEL || "claude-sonnet-5-5",
+    /** Notes et messages rangés dans la mémoire : la tâche la plus fréquente, très cadrée. */
+    extract: process.env.HEMY_EXTRACT_MODEL || process.env.HEMY_MODEL || "claude-sonnet-5-5",
+    /** La revue du matin : un appel par jour, là où le raisonnement compte le plus. */
+    review: process.env.HEMY_REVIEW_MODEL || process.env.HEMY_MODEL || "claude-opus-5-5",
+  },
   timezone: process.env.HEMY_TIMEZONE || "Europe/Paris",
   userName: process.env.HEMY_USER_NAME || "moi",
   /** Le serveur Matrix et ses passerelles (dossier bridges/). Vide → messageries désactivées. */

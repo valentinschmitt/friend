@@ -14,6 +14,9 @@ import { Text } from './ui';
  *
  * Il n'y a qu'un micro pour toute l'appli : les événements natifs arrivent ici une seule fois
  * et ne vont qu'au champ qui a lancé la dictée. Changer d'écran ou envoyer le message l'arrête.
+ *
+ * La conversation à voix haute (écran « Parler à Hemy ») passe par le même micro, avec
+ * `listenTurn` : elle écoute une réplique et rend la main après un court silence.
  */
 
 type OnText = (text: string) => void;
@@ -26,6 +29,12 @@ interface Session {
   committed: string;
   onText: OnText;
   onError: (message: string) => void;
+  /** À chaque résultat, partiel ou final (la conversation y règle son minuteur de silence). */
+  onResult?: (isFinal: boolean) => void;
+  /** Le micro s'est coupé de lui-même ou après `stop()` : les derniers mots sont arrivés. */
+  onEnd?: () => void;
+  /** La session a été interrompue (`abort`, autre micro lancé) : on ne garde rien. */
+  onCancel?: () => void;
 }
 
 /** La dictée en cours, ou null. */
@@ -42,9 +51,11 @@ function subscribe(notify: () => void) {
   };
 }
 
-function setSession(next: Session | null) {
+function setSession(next: Session | null, how: 'ended' | 'cancelled' = 'cancelled') {
+  const previous = session;
   session = next;
   subscribers.forEach((notify) => notify());
+  if (previous && previous !== next) (how === 'ended' ? previous.onEnd : previous.onCancel)?.();
 }
 
 /** Colle deux morceaux de texte avec une espace, sans en doubler. */
@@ -62,7 +73,7 @@ ExpoSpeechRecognitionModule.addListener('start', () => {
 
 ExpoSpeechRecognitionModule.addListener('end', () => {
   running = false;
-  setSession(null);
+  setSession(null, 'ended');
   whenEnded?.();
   whenEnded = null;
 });
@@ -77,6 +88,7 @@ ExpoSpeechRecognitionModule.addListener('result', (event) => {
   } else {
     s.onText(join(s.base, join(s.committed, transcript)));
   }
+  s.onResult?.(event.isFinal);
 });
 
 ExpoSpeechRecognitionModule.addListener('error', (event) => {
@@ -103,6 +115,88 @@ function abortAndWait(): Promise<void> {
     setSession(null);
     ExpoSpeechRecognitionModule.abort();
   });
+}
+
+/** Vérifie que la reconnaissance vocale est là et que le micro est autorisé ; sinon, dit pourquoi. */
+async function ensureMicrophone(): Promise<string | null> {
+  if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+    return 'La reconnaissance vocale n’est pas disponible : installe ou active l’appli Google sur ce téléphone.';
+  }
+  const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+  return permission.granted ? null : 'Autorise le micro pour utiliser la voix.';
+}
+
+function startRecognition(contextualStrings: string[]) {
+  ExpoSpeechRecognitionModule.start({
+    lang: 'fr-FR',
+    interimResults: true,
+    continuous: true,
+    addsPunctuation: true,
+    // Les noms du cercle et le lexique des réglages : « Velotte » plutôt que « belote ».
+    contextualStrings,
+    // Sinon Android remplace certains mots par des étoiles.
+    androidIntentOptions: { EXTRA_MASK_OFFENSIVE_WORDS: false },
+  });
+}
+
+/** Silence après une phrase terminée avant de rendre la main à Hemy. */
+const TURN_SILENCE_MS = 1800;
+/** Filet de sécurité si une phrase commencée ne se termine jamais. */
+const TURN_PARTIAL_MS = 5000;
+/** Sans un mot pendant ce temps, on arrête d'écouter. */
+const TURN_IDLE_MS = 20000;
+
+/**
+ * Écoute une réplique de la conversation à voix haute. Rend le texte dit, une chaîne vide si
+ * rien n'a été entendu, ou null si l'écoute a été interrompue (`stopDictation`).
+ * `onPartial` reçoit le texte au fil de la parole. `finishTurn` rend la main sans attendre le silence.
+ */
+export async function listenTurn(onPartial: (text: string) => void): Promise<string | null> {
+  const problem = await ensureMicrophone();
+  if (problem) throw new Error(problem);
+  const [contextualStrings] = await Promise.all([dictationWords(), abortAndWait()]);
+
+  return new Promise((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let latest = '';
+    const wait = (ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => ExpoSpeechRecognitionModule.stop(), ms);
+    };
+    setSession({
+      id: TURN_ID,
+      base: '',
+      committed: '',
+      onText: (text) => {
+        latest = text;
+        onPartial(text);
+      },
+      onResult: (isFinal) => wait(isFinal ? TURN_SILENCE_MS : TURN_PARTIAL_MS),
+      onEnd: () => {
+        clearTimeout(timer);
+        resolve(latest.trim());
+      },
+      onCancel: () => {
+        clearTimeout(timer);
+        resolve(null);
+      },
+      onError: (message) => {
+        clearTimeout(timer);
+        reject(new Error(message)); // avant de couper : la promesse ne rendra pas autre chose
+        setSession(null);
+        ExpoSpeechRecognitionModule.abort();
+      },
+    });
+    wait(TURN_IDLE_MS);
+    startRecognition(contextualStrings);
+  });
+}
+
+const TURN_ID = 'conversation';
+
+/** Pendant `listenTurn` : rend la main tout de suite, avec ce qui a déjà été dit. */
+export function finishTurn() {
+  if (session?.id === TURN_ID) ExpoSpeechRecognitionModule.stop();
 }
 
 /**
@@ -146,15 +240,11 @@ function useDictation(value: string, onText: OnText) {
       return;
     }
     if (starting) return;
-    if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
-      setError('La reconnaissance vocale n’est pas disponible : installe ou active l’appli Google sur ce téléphone.');
-      return;
-    }
     setStarting(true);
     try {
-      const permission = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-      if (!permission.granted) {
-        setError('Autorise le micro pour dicter.');
+      const problem = await ensureMicrophone();
+      if (problem) {
+        setError(problem);
         return;
       }
       const [contextualStrings] = await Promise.all([dictationWords(), abortAndWait()]);
@@ -165,16 +255,7 @@ function useDictation(value: string, onText: OnText) {
         onText: (text) => latest.current.onText(text),
         onError: setError,
       });
-      ExpoSpeechRecognitionModule.start({
-        lang: 'fr-FR',
-        interimResults: true,
-        continuous: true,
-        addsPunctuation: true,
-        // Les noms du cercle et le lexique des réglages : « Velotte » plutôt que « belote ».
-        contextualStrings,
-        // Sinon Android remplace certains mots par des étoiles.
-        androidIntentOptions: { EXTRA_MASK_OFFENSIVE_WORDS: false },
-      });
+      startRecognition(contextualStrings);
     } finally {
       setStarting(false);
     }

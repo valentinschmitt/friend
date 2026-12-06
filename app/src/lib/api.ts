@@ -142,10 +142,11 @@ export const api = {
   deletePerson: (id: string) => request<void>(`/people/${id}`, { method: 'DELETE' }),
   upcoming: (days = 14) => request<UpcomingItem[]>(`/upcoming?days=${days}`),
 
-  chat: (message: string, conversationId: string | null) =>
+  /** `voice` : la réponse sera lue à voix haute (écran « Parler à Hemy »), Hemy la fait courte et parlée. */
+  chat: (message: string, conversationId: string | null, voice = false) =>
     request<{ conversation_id: string; reply: string; drafts: Draft[] }>('/chat', {
       method: 'POST',
-      body: { message, conversation_id: conversationId },
+      body: { message, conversation_id: conversationId, ...(voice ? { voice: true } : {}) },
     }),
   messages: (conversationId: string) => request<ChatMessage[]>(`/conversations/${conversationId}/messages`),
 
