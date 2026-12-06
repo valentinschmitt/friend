@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Button, Card, ErrorText, Muted, Pill, SectionTitle } from '@/components/ui';
+import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Button, Card, ErrorText, Muted, Pill, SectionTitle, Text, TextInput } from '@/components/ui';
 import { api, type MessagingChannel, type MessagingStatus, type PersonSummary } from '@/lib/api';
 import { CHANNEL_LABELS } from '@/lib/send';
 import { useColors } from '@/lib/theme';
@@ -45,19 +45,21 @@ function PersonPicker({
   return (
     <Modal visible={channel !== null} animationType="slide" onRequestClose={onClose} presentationStyle="pageSheet">
       <View style={[styles.modal, { backgroundColor: c.background }]}>
-        <Text style={[styles.title, { color: c.text }]}>Qui est « {channel?.name ?? 'ce contact'} » ?</Text>
+        <Text serif style={styles.title}>
+          Qui est « {channel?.name ?? 'ce contact'} » ?
+        </Text>
         <TextInput
           value={query}
           onChangeText={setQuery}
           placeholder="Chercher une fiche"
-          placeholderTextColor={c.muted}
           autoFocus
-          style={[styles.field, { color: c.text, borderColor: c.border }]}
         />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 2 }}>
           {shown.map((p) => (
             <Pressable key={p.id} onPress={() => onPick(p.id)} style={styles.pick}>
-              <Text style={{ color: c.text, fontSize: 16 }}>{p.name}</Text>
+              <Text serif style={{ fontSize: 17 }}>
+                {p.name}
+              </Text>
               {p.relationship ? <Muted>{p.relationship}</Muted> : null}
             </Pressable>
           ))}
@@ -95,7 +97,7 @@ function ChannelRow({
         </View>
         {!channel.is_group && (
           <Pressable onPress={onLink} hitSlop={6}>
-            <Text style={{ color: channel.person_id ? c.text : c.accent, fontSize: 14 }}>
+            <Text style={{ color: channel.person_id ? c.muted : c.text, fontSize: 14, fontWeight: channel.person_id ? '400' : '600', textDecorationLine: channel.person_id ? 'none' : 'underline' }}>
               {channel.person_id ? `Fiche : ${channel.person_name}` : 'Relier à une fiche'}
             </Text>
           </Pressable>
@@ -109,7 +111,8 @@ function ChannelRow({
       <Switch
         value={channel.follow}
         onValueChange={onToggle}
-        trackColor={{ true: c.accent }}
+        trackColor={{ true: c.text, false: c.border }}
+        thumbColor={c.background}
         accessibilityLabel={`Hemy lit la conversation ${channel.name ?? ''}`}
       />
     </View>
@@ -195,6 +198,8 @@ export default function MessagingScreen() {
       keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl
+          colors={[c.text]}
+          tintColor={c.platinum}
           refreshing={refreshing}
           onRefresh={async () => {
             setRefreshing(true);
@@ -207,7 +212,9 @@ export default function MessagingScreen() {
 
       {status && !status.enabled && (
         <Card>
-          <Text style={[styles.title, { color: c.text }]}>Messageries non branchées</Text>
+          <Text serif style={styles.title}>
+            Messageries non branchées
+          </Text>
           <Muted>
             Hemy lit WhatsApp, tes SMS, Telegram, Instagram et Messenger grâce à Matrix et aux passerelles mautrix. Elles tournent sur
             un petit serveur à toi : la marche à suivre est dans le dossier bridges/ du projet. Une fois installé, ajoute
@@ -251,9 +258,7 @@ export default function MessagingScreen() {
               value={filter}
               onChangeText={setFilter}
               placeholder="Chercher une conversation"
-              placeholderTextColor={c.muted}
-              style={[styles.field, { color: c.text, borderColor: c.border }]}
-            />
+                    />
           )}
 
           {followed.length > 0 && (
@@ -293,10 +298,9 @@ export default function MessagingScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 16, gap: 12 },
-  modal: { flex: 1, padding: 16, paddingTop: 24, gap: 12 },
-  title: { fontSize: 17, fontWeight: '700' },
-  field: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 10, fontSize: 15 },
+  page: { padding: 20, gap: 12 },
+  modal: { flex: 1, padding: 20, paddingTop: 28, gap: 14 },
+  title: { fontSize: 22, lineHeight: 30, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   channel: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   pick: { paddingVertical: 10 },

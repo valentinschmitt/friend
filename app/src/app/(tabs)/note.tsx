@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useState, type ComponentType } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Button, Card, ErrorText, Muted, Pill } from '@/components/ui';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Button, Card, ErrorText, Muted, Pill, Text, TextInput } from '@/components/ui';
 import { api, ApiError, type NoteResult } from '@/lib/api';
-import { useColors } from '@/lib/theme';
+import { radius, useColors } from '@/lib/theme';
 
 // La dictée utilise un module natif absent d'Expo Go : on ne l'affiche que s'il est disponible
 // (development build). Sinon, le micro du clavier Android fait très bien l'affaire.
@@ -60,6 +60,9 @@ export default function NoteScreen() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <Text serif style={styles.title}>
+          Qu’est-ce qui s’est passé ?
+        </Text>
         <Muted>
           Raconte un échange, une nouvelle, une promesse… comme tu le dirais à un ami. Hemy s’occupe de ranger.
         </Muted>
@@ -81,8 +84,7 @@ export default function NoteScreen() {
           onChangeText={setText}
           multiline
           placeholder={'Ex. : « Café avec Léa ce matin. Elle commence chez Doctolib en janvier, un peu stressée. Je lui ai promis de lui prêter Sapiens. Son frère Tom se marie le 12 juin. »'}
-          placeholderTextColor={c.muted}
-          style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.card }]}
+          style={[styles.input, { backgroundColor: c.card, borderColor: c.card }]}
         />
         {!VoiceDictation && <Muted>Astuce : appuie sur le micro de ton clavier pour dicter.</Muted>}
 
@@ -97,7 +99,9 @@ export default function NoteScreen() {
 
         {s && (
           <Card>
-            <Text style={[styles.resultTitle, { color: c.text }]}>C’est noté ✓</Text>
+            <Text serif style={styles.resultTitle}>
+              C’est noté.
+            </Text>
             {s.people.length === 0 ? (
               <Muted>Je n’ai repéré personne dans cette note.</Muted>
             ) : (
@@ -136,8 +140,9 @@ export default function NoteScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 16, gap: 14 },
-  input: { borderWidth: 1, borderRadius: 16, padding: 14, minHeight: 180, fontSize: 16, lineHeight: 23, textAlignVertical: 'top' },
-  resultTitle: { fontSize: 17, fontWeight: '700' },
+  page: { padding: 20, gap: 16 },
+  title: { fontSize: 26, lineHeight: 34 },
+  input: { borderRadius: radius.card, padding: 18, minHeight: 180, fontSize: 16, lineHeight: 24, textAlignVertical: 'top' },
+  resultTitle: { fontSize: 20, fontWeight: '600' },
   people: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
 });

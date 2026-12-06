@@ -2,12 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { DraftCard } from '@/components/draft-card';
-import { Button, ErrorText, Muted } from '@/components/ui';
+import { Button, ErrorText, Muted, Text } from '@/components/ui';
 import { api, type Draft } from '@/lib/api';
 import { prepareVoice, speak, stopSpeaking } from '@/lib/speech';
-import { useColors } from '@/lib/theme';
+import { radius, useColors } from '@/lib/theme';
 
 /**
  * Parler à Hemy : une conversation à voix haute, les mains libres.
@@ -161,14 +161,17 @@ export default function TalkScreen() {
         contentContainerStyle={styles.list}
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
         ListEmptyComponent={
-          <View style={[styles.center, { gap: 16 }]}>
-            <Muted style={{ textAlign: 'center' }}>
+          <View style={[styles.center, { gap: 14 }]}>
+            <Text serif style={styles.hello}>
+              À l’écoute.
+            </Text>
+            <View style={[styles.rule, { backgroundColor: c.platinum }]} />
+            <Muted style={{ textAlign: 'center', marginBottom: 8 }}>
               Parle à Hemy comme au téléphone : raconte-lui tes nouvelles, ou passez ensemble tes relations en revue, une personne
               après l’autre.
             </Muted>
             <Button
               title="Faire le tour de mes relations"
-              variant="secondary"
               onPress={() => {
                 pause();
                 send(TOUR_KICKOFF);
@@ -182,8 +185,8 @@ export default function TalkScreen() {
               style={[
                 styles.bubble,
                 item.role === 'user'
-                  ? { alignSelf: 'flex-end', backgroundColor: c.bubbleMe }
-                  : { alignSelf: 'flex-start', backgroundColor: c.bubbleHemy, borderColor: c.border, borderWidth: StyleSheet.hairlineWidth },
+                  ? { alignSelf: 'flex-end', backgroundColor: c.bubbleMe, borderBottomRightRadius: 6 }
+                  : { alignSelf: 'flex-start', backgroundColor: c.bubbleHemy, borderBottomLeftRadius: 6 },
               ]}>
               <Text style={[styles.bubbleText, { color: item.role === 'user' ? c.bubbleMeText : c.text }]}>{item.content}</Text>
             </View>
@@ -192,14 +195,14 @@ export default function TalkScreen() {
         )}
         ListFooterComponent={
           partial ? (
-            <View style={[styles.bubble, { alignSelf: 'flex-end', backgroundColor: c.bubbleMe, opacity: 0.6 }]}>
+            <View style={[styles.bubble, { alignSelf: 'flex-end', backgroundColor: c.bubbleMe, borderBottomRightRadius: 6, opacity: 0.45 }]}>
               <Text style={[styles.bubbleText, { color: c.bubbleMeText }]}>{partial}</Text>
             </View>
           ) : undefined
         }
       />
 
-      <View style={[styles.controls, { borderTopColor: c.border, backgroundColor: c.card }]}>
+      <View style={[styles.controls, { borderTopColor: c.border, backgroundColor: c.background }]}>
         <ErrorText message={error} />
         {failed && <Button title="Renvoyer" onPress={() => send(failed)} />}
         <Pressable
@@ -209,10 +212,14 @@ export default function TalkScreen() {
           disabled={phase === 'thinking'}
           style={({ pressed }) => [
             styles.main,
-            { backgroundColor: phase === 'listening' ? c.danger : c.accent },
-            (pressed || phase === 'thinking') && { opacity: 0.7 },
+            { backgroundColor: phase === 'listening' ? c.danger : c.accent, borderColor: c.platinum },
+            (pressed || phase === 'thinking') && { opacity: 0.8 },
           ]}>
-          {phase === 'thinking' ? <ActivityIndicator color="#fff" size="large" /> : <Ionicons name={icon} size={40} color="#fff" />}
+          {phase === 'thinking' ? (
+            <ActivityIndicator color={c.platinum} size="large" />
+          ) : (
+            <Ionicons name={icon} size={36} color={c.accentText} />
+          )}
         </Pressable>
         <Text style={[styles.hint, { color: c.muted }]}>{HINTS[phase]}</Text>
         {(phase === 'listening' || phase === 'speaking') && (
@@ -226,12 +233,14 @@ export default function TalkScreen() {
 }
 
 const styles = StyleSheet.create({
-  list: { padding: 16, gap: 12, flexGrow: 1 },
+  list: { padding: 20, gap: 14, flexGrow: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 32 },
-  bubble: { maxWidth: '85%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
-  bubbleText: { fontSize: 16, lineHeight: 22 },
-  controls: { alignItems: 'center', gap: 10, paddingTop: 16, paddingBottom: 28, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth },
-  main: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
-  hint: { textAlign: 'center', fontSize: 14 },
+  hello: { fontSize: 36, lineHeight: 46, textAlign: 'center' },
+  rule: { width: 32, height: 1 },
+  bubble: { maxWidth: '85%', borderRadius: radius.bubble, paddingHorizontal: 16, paddingVertical: 11 },
+  bubbleText: { fontSize: 16, lineHeight: 23 },
+  controls: { alignItems: 'center', gap: 10, paddingTop: 18, paddingBottom: 28, paddingHorizontal: 20, borderTopWidth: StyleSheet.hairlineWidth },
+  main: { width: 92, height: 92, borderRadius: 46, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  hint: { textAlign: 'center', fontSize: 13, letterSpacing: 0.2 },
   pause: { padding: 4 },
 });

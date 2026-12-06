@@ -1,9 +1,10 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { api, type Draft } from '@/lib/api';
 import { CHANNEL_LABELS, openInMessagingApp } from '@/lib/send';
-import { useColors } from '@/lib/theme';
-import { Button, Card, ErrorText, Muted } from './ui';
+import { radius, useColors } from '@/lib/theme';
+import { Button, Card, ErrorText, Muted, Text, TextInput } from './ui';
 
 /**
  * Un brouillon proposé par Hemy. Tu peux le retoucher ; "Envoyer" ouvre l'appli de messagerie
@@ -76,21 +77,25 @@ export function DraftCard({ draft, onDone }: { draft: Draft; onDone?: (status: '
   if (status === 'discarded') return null;
 
   return (
-    <Card style={{ borderColor: c.accent }}>
-      <Text style={[styles.title, { color: c.text }]}>
-        ✉️ Pour {draft.person_name} · {CHANNEL_LABELS[draft.channel]}
-      </Text>
+    <Card style={[styles.card, { backgroundColor: c.background, borderColor: c.platinum }]}>
+      <View style={styles.titleRow}>
+        <Ionicons name="mail-outline" size={16} color={c.platinum} />
+        <Text style={styles.title}>
+          Pour <Text serif style={styles.name}>{draft.person_name}</Text>
+        </Text>
+        <Text style={[styles.channel, { color: c.muted }]}>{CHANNEL_LABELS[draft.channel]}</Text>
+      </View>
       {draft.rationale ? <Muted>{draft.rationale}</Muted> : null}
       <TextInput
         value={text}
         onChangeText={setText}
         multiline
         editable={status === 'pending'}
-        style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.background }]}
+        style={[styles.input, { backgroundColor: c.card, borderColor: c.card }]}
       />
       <ErrorText message={error} />
       {status === 'sent' ? (
-        <Text style={{ color: c.success, fontWeight: '600' }}>Envoyé ✓</Text>
+        <Text style={{ color: c.success, fontWeight: '600' }}>Envoyé</Text>
       ) : (
         <View style={styles.row}>
           {draft.bridged ? (
@@ -109,7 +114,11 @@ export function DraftCard({ draft, onDone }: { draft: Draft; onDone?: (status: '
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 15, fontWeight: '700' },
-  input: { borderWidth: 1, borderRadius: 12, padding: 10, fontSize: 15, lineHeight: 21, minHeight: 96, textAlignVertical: 'top' },
+  card: { borderWidth: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  title: { fontSize: 14, flex: 1 },
+  name: { fontSize: 17, fontWeight: '600' },
+  channel: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1.2 },
+  input: { borderRadius: radius.field, padding: 14, fontSize: 15, lineHeight: 22, minHeight: 96, textAlignVertical: 'top' },
   row: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
 });

@@ -2,9 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from 'expo-router';
 import { ExpoSpeechRecognitionModule } from 'expo-speech-recognition';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { dictationWords } from '@/lib/vocabulary';
 import { useColors } from '@/lib/theme';
+import { Text } from './ui';
 
 /**
  * Dictée : la transcription se fait sur le téléphone (reconnaissance vocale d'Android),
@@ -274,8 +275,12 @@ export default function VoiceDictation({ value, onText }: { value: string; onTex
         accessibilityRole="button"
         accessibilityLabel={listening ? 'Arrêter la dictée' : 'Dicter une note'}
         onPress={toggle}
-        style={({ pressed }) => [styles.mic, { backgroundColor: listening ? c.danger : c.accent }, pressed && { opacity: 0.7 }]}>
-        <Ionicons name={listening ? 'stop' : 'mic'} size={38} color="#fff" />
+        style={({ pressed }) => [
+          styles.mic,
+          { backgroundColor: listening ? c.danger : c.accent, borderColor: c.platinum },
+          pressed && { opacity: 0.8 },
+        ]}>
+        <Ionicons name={listening ? 'stop' : 'mic'} size={34} color={c.accentText} />
       </Pressable>
       <Text style={[styles.hint, { color: error ? c.danger : c.muted }]}>
         {error ?? (listening ? 'Je t’écoute… appuie pour arrêter.' : 'Appuie pour dicter.')}
@@ -307,16 +312,16 @@ export function MicButton({
       onPress={toggle}
       style={({ pressed }) => [
         styles.small,
-        { backgroundColor: listening ? c.danger : c.background, borderColor: c.border },
+        { backgroundColor: listening ? c.danger : c.card, borderColor: c.card },
         pressed && { opacity: 0.7 },
       ]}>
-      <Ionicons name={listening ? 'stop' : 'mic-outline'} size={22} color={listening ? '#fff' : c.text} />
+      <Ionicons name={listening ? 'stop' : 'mic-outline'} size={21} color={listening ? c.accentText : c.text} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  mic: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
-  hint: { textAlign: 'center', fontSize: 14 },
+  mic: { width: 88, height: 88, borderRadius: 44, borderWidth: 3, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
+  hint: { textAlign: 'center', fontSize: 13, letterSpacing: 0.2 },
   small: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
 });

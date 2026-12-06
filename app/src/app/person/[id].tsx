@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Button, Card, ErrorText, Muted, Pill, SectionTitle } from '@/components/ui';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Avatar, Button, Card, ErrorText, Muted, Pill, SectionTitle, Text, TextInput } from '@/components/ui';
 import { api, type Handles, type PersonProfile } from '@/lib/api';
 import { CHANNEL_LABELS } from '@/lib/send';
 import { CIRCLES, COMMITMENT_LABELS, FACT_LABELS, formatDate, sinceLabel, useColors } from '@/lib/theme';
@@ -88,16 +88,20 @@ export default function PersonScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.page}>
-      <Stack.Screen options={{ title: person.name }} />
+      <Stack.Screen options={{ title: '' }} />
       <ErrorText message={error} />
 
-      <View style={{ gap: 4 }}>
-        <Text style={[styles.name, { color: c.text }]}>{person.name}</Text>
-        <Muted>
+      <View style={styles.header}>
+        <Avatar name={person.name} size={72} />
+        <Text serif style={styles.name}>
+          {person.name}
+        </Text>
+        <View style={[styles.rule, { backgroundColor: c.platinum }]} />
+        <Muted style={{ textAlign: 'center' }}>
           {[person.relationship, person.aliases.length ? `dit·e ${person.aliases.join(', ')}` : null].filter(Boolean).join(' · ') ||
             'Lien à préciser'}
         </Muted>
-        <Muted>
+        <Muted style={{ textAlign: 'center' }}>
           Dernier contact : {sinceLabel(person.days_since_contact)}
           {person.birthday ? ` · anniversaire le ${formatDate(person.birthday.length === 5 ? `2000-${person.birthday}` : person.birthday)}` : ''}
         </Muted>
@@ -118,7 +122,7 @@ export default function PersonScreen() {
           <Card>
             {open.map((x) => (
               <View key={x.id} style={styles.line}>
-                <Text style={{ color: c.accent, fontWeight: '700', width: 56 }}>{formatDate(x.due_date) || '—'}</Text>
+                <Text style={styles.date}>{formatDate(x.due_date) || '—'}</Text>
                 <Text style={{ color: c.text, flex: 1 }}>
                   {x.kind === 'a_suivre' ? '' : `${COMMITMENT_LABELS[x.kind] ?? x.kind}${x.kind === 'promesse' ? (x.owner === 'moi' ? ' (toi)' : ' (elle/lui)') : ''} : `}
                   {x.description}
@@ -149,7 +153,9 @@ export default function PersonScreen() {
           <Card>
             {person.relations.map((r) => (
               <Pressable key={r.id} onPress={() => router.push({ pathname: '/person/[id]', params: { id: r.other_id } })} style={styles.line}>
-                <Text style={{ color: c.accent, fontWeight: '700' }}>{r.other_name}</Text>
+                <Text serif style={{ fontSize: 16, fontWeight: '600' }}>
+                  {r.other_name}
+                </Text>
                 <Text style={{ color: c.muted, flex: 1 }}>{r.description ?? r.kind}</Text>
               </Pressable>
             ))}
@@ -163,7 +169,7 @@ export default function PersonScreen() {
           <Card>
             {person.interactions.map((i) => (
               <View key={i.id} style={styles.line}>
-                <Text style={{ color: c.muted, width: 56 }}>{formatDate(i.occurred_at)}</Text>
+                <Text style={[styles.date, { color: c.muted }]}>{formatDate(i.occurred_at)}</Text>
                 <Text style={{ color: c.text, flex: 1 }}>
                   {i.summary}
                   {i.with.length ? ` (avec ${i.with.join(', ')})` : ''}
@@ -183,10 +189,9 @@ export default function PersonScreen() {
               value={handles[f.key] ?? ''}
               onChangeText={(v) => setHandles((h) => ({ ...h, [f.key]: v }))}
               placeholder={f.placeholder}
-              placeholderTextColor={c.muted}
               autoCapitalize="none"
               keyboardType={f.key === 'phone' || f.key === 'whatsapp' ? 'phone-pad' : 'default'}
-              style={[styles.field, { color: c.text, borderColor: c.border }]}
+              style={{ fontSize: 15 }}
             />
           </View>
         ))}
@@ -199,9 +204,11 @@ export default function PersonScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 16, gap: 10, paddingBottom: 48 },
-  name: { fontSize: 26, fontWeight: '800' },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  line: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 3 },
-  field: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, fontSize: 15 },
+  page: { padding: 20, gap: 10, paddingBottom: 48 },
+  header: { alignItems: 'center', gap: 6, paddingBottom: 6 },
+  name: { fontSize: 32, lineHeight: 42, fontWeight: '600', textAlign: 'center', marginTop: 6 },
+  rule: { width: 32, height: 1, marginVertical: 4 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  line: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', paddingVertical: 4 },
+  date: { width: 56, fontSize: 13, fontWeight: '600', letterSpacing: 0.3, paddingTop: 1 },
 });
