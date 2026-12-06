@@ -3,7 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { isoDate, longFrenchDate } from "../memory/dates.js";
 import { ExtractionSchema } from "../memory/extraction.js";
 import type { Extractor } from "../memory/notes.js";
-import { FALLBACK_PARAMS, RefusalError } from "./client.js";
+import { fallbackParams, RefusalError } from "./client.js";
 import { extractionSystemPrompt, extractionUserMessage } from "./prompts.js";
 
 /** L'extracteur réel : un appel à Claude dont la réponse est forcée au format `ExtractionSchema`. */
@@ -14,8 +14,7 @@ export function createClaudeExtractor(opts: { client: Anthropic; model: string; 
     const response = await opts.client.beta.messages.parse({
       model: opts.model,
       max_tokens: 16000,
-      betas: [...FALLBACK_PARAMS.betas],
-      fallbacks: FALLBACK_PARAMS.fallbacks,
+      ...fallbackParams(opts.model),
       output_config: { effort: "medium", format: betaZodOutputFormat(ExtractionSchema) },
       system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
       messages: [

@@ -84,4 +84,12 @@ Les tables sont créées automatiquement au premier appel. Une tâche planifiée
 
 5. **Messageries** (facultatif) : Hemy lit les conversations WhatsApp, SMS, Telegram, Instagram et Messenger que tu choisis de suivre, en retient l'essentiel et peut envoyer tes brouillons, toujours sur ton appui. Il faut un petit serveur pour les passerelles : tout est expliqué dans [bridges/README.md](bridges/README.md).
 
-Hemy utilise le modèle `claude-opus-5-5`. Si Claude refuse une requête pour une raison de sécurité, l'API la rejoue automatiquement sur un modèle de secours (`fallbacks: "default"`).
+Hemy utilise un modèle par tâche, pour ne payer le plus cher que là où il se voit :
+
+| Tâche | Modèle par défaut | Variable |
+|---|---|---|
+| Discussion, écrite ou à voix haute | `claude-sonnet-5-5` | `HEMY_CHAT_MODEL` |
+| Notes et messages rangés dans la mémoire | `claude-sonnet-5-5` | `HEMY_EXTRACT_MODEL` |
+| Revue du matin (un appel par jour) | `claude-opus-5-5` | `HEMY_REVIEW_MODEL` |
+
+`HEMY_MODEL` impose un même modèle à toutes les tâches qui n'ont pas leur propre variable. Pour l'extraction, `claude-haiku-5-5` coûte environ 20 fois moins cher que Sonnet : à essayer sur quelques vraies notes avant de l'adopter. La conversation est mise en cache : pendant un long échange, l'historique déjà envoyé est relu depuis le cache plutôt que repayé. Si Claude refuse une requête pour une raison de sécurité, l'API la rejoue automatiquement sur un modèle de secours (`fallbacks: "default"`), sauf avec Haiku, qui n'en a pas.

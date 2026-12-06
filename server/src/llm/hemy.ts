@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
-import { FALLBACK_PARAMS, RefusalError } from "./client.js";
+import { fallbackParams, RefusalError } from "./client.js";
 import { hemyContextBlock, hemySystemPrompt, hemyVoiceBlock } from "./prompts.js";
 import type { HemyTools } from "./tools.js";
 
@@ -29,9 +29,11 @@ export function createClaudeHemy(opts: { client: Anthropic; model: string; userN
       model: opts.model,
       max_tokens: 16000,
       max_iterations: 12,
-      betas: [...FALLBACK_PARAMS.betas],
-      fallbacks: FALLBACK_PARAMS.fallbacks,
+      ...fallbackParams(opts.model),
       output_config: { effort: "medium" },
+      // Cache automatique de toute la conversation : à chaque réplique (et à chaque appel d'outil),
+      // l'historique déjà envoyé est relu depuis le cache, bien moins cher, au lieu d'être repayé.
+      cache_control: { type: "ephemeral" },
       system: [
         // Bloc stable mis en cache ; la date change chaque jour, elle vient après.
         { type: "text", text: system, cache_control: { type: "ephemeral" } },
