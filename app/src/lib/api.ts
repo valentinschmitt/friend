@@ -153,6 +153,10 @@ export const api = {
   prepareReview: (refresh = false) => request<{ review: Review }>('/review', { method: 'POST', body: { refresh } }),
   reviewTeasers: (days = 14) => request<{ day: string; body: string | null }[]>(`/review/upcoming?days=${days}`),
 
+  /** Les mots que la dictée doit reconnaître : le lexique des réglages et les noms du cercle. */
+  vocabulary: () => request<{ words: string[]; names: string[] }>('/vocabulary'),
+  setVocabulary: (words: string[]) => request<{ words: string[] }>('/vocabulary', { method: 'PUT', body: { words } }),
+
   drafts: () => request<Draft[]>('/drafts'),
   draftSent: (id: string, content: string) => request<Draft>(`/drafts/${id}/sent`, { method: 'POST', body: { content } }),
   draftDiscard: (id: string) => request<void>(`/drafts/${id}/discard`, { method: 'POST' }),

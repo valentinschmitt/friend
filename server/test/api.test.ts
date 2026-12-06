@@ -163,4 +163,37 @@ describe("API", () => {
     const retry = await call(`/notes/${body.noteId}/retry`, { method: "POST" });
     expect(retry.status).toBe(200);
   });
+
+  it("garde le lexique de la dictée et le donne au téléphone, à l'extraction et à Hemy", async () => {
+    await call("/notes", { method: "POST", body: JSON.stringify({ content: "Café avec Léa", source: "voice" }) });
+
+    const saved = await call("/vocabulary", {
+      method: "PUT",
+      body: JSON.stringify({ words: [" Velotte ", "velotte", "", "Chaprais"] }),
+    });
+    expect(await saved.json()).toEqual({ words: ["Chaprais", "Velotte"] });
+    expect(await (await call("/vocabulary")).json()).toEqual({ words: ["Chaprais", "Velotte"], names: ["Léa"] });
+
+    let seen: string[] = [];
+    const spying = createApp({
+      db,
+      extract: async (input) => {
+        seen = input.context.vocabulary;
+        return extract(input);
+      },
+      hemy,
+      review,
+      apiToken: TOKEN,
+      timezone: "Europe/Paris",
+    });
+    await spying.request("/api/notes", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${TOKEN}` },
+      body: JSON.stringify({ content: "Je passe à Velotte", source: "voice" }),
+    });
+    expect(seen).toEqual(["Chaprais", "Velotte"]);
+
+    await call("/chat", { method: "POST", body: JSON.stringify({ message: "Salut" }) });
+    expect(lastHemyInput?.vocabulary).toEqual(["Chaprais", "Velotte"]);
+  });
 });

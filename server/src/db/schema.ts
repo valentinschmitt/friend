@@ -8,6 +8,7 @@
  *   notes                        tout ce que tu as dicté ou écrit, tel quel (la source)
  *   drafts                       les brouillons de messages proposés par Hemy
  *   reviews                      la revue du matin : 2 ou 3 gestes proposés chaque jour
+ *   vocabulary                   les mots que la dictée écorche (lieux, surnoms…), pour la guider
  *   channels ──< channel_messages  les conversations des messageries (via Matrix) et,
  *                                pour celles que tu suis, les messages récents
  *
@@ -154,4 +155,9 @@ CREATE TABLE IF NOT EXISTS channel_messages (
   note_id         uuid REFERENCES notes(id) ON DELETE SET NULL
 );
 CREATE INDEX IF NOT EXISTS channel_messages_room_idx ON channel_messages(room_id, sent_at);
+
+CREATE TABLE IF NOT EXISTS vocabulary (
+  word            text PRIMARY KEY,  -- ex. « Velotte », que la dictée comprend « belote »
+  created_at      timestamptz NOT NULL DEFAULT now()
+);
 `;

@@ -11,7 +11,7 @@ import { useColors } from '@/lib/theme';
 
 // Le micro n'existe que dans l'APK ou un development build (pas dans Expo Go).
 let Dictation: {
-  MicButton: ComponentType<{ onText: (text: string, isFinal: boolean) => void; onError: (message: string | null) => void }>;
+  MicButton: ComponentType<{ value: string; onText: (text: string) => void; onError: (message: string | null) => void }>;
   stopDictation: () => void;
 } | null = null;
 try {
@@ -45,8 +45,6 @@ export default function ChatScreen() {
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Ce qui était déjà écrit avant la dictée : le texte dicté vient s'y ajouter.
-  const typed = useRef('');
 
   // Reprend la dernière conversation et les brouillons pas encore envoyés.
   useEffect(() => {
@@ -66,6 +64,8 @@ export default function ChatScreen() {
   }, []);
 
   const newConversation = useCallback(async () => {
+    Dictation?.stopDictation();
+    setInput('');
     await conversationStore.set(null);
     setConversationId(null);
     setBubbles([]);
@@ -86,7 +86,6 @@ export default function ChatScreen() {
     const message = text.trim();
     if (!message || sending) return;
     Dictation?.stopDictation();
-    typed.current = '';
     setInput('');
     setError(null);
     setSending(true);
@@ -164,20 +163,14 @@ export default function ChatScreen() {
       <View style={[styles.composer, { borderTopColor: c.border, backgroundColor: c.card }]}>
         <TextInput
           value={input}
-          onChangeText={(t) => {
-            typed.current = t;
-            setInput(t);
-          }}
+          onChangeText={setInput}
           placeholder="Écris ou dicte à Hemy…"
           placeholderTextColor={c.muted}
           multiline
           style={[styles.input, { color: c.text, backgroundColor: c.background }]}
         />
         {Dictation && (
-          <Dictation.MicButton
-            onText={(t) => setInput(`${typed.current}${typed.current && t ? ' ' : ''}${t}`)}
-            onError={setError}
-          />
+          <Dictation.MicButton value={input} onText={setInput} onError={setError} />
         )}
         <Pressable
           accessibilityLabel="Envoyer à Hemy"

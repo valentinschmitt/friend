@@ -21,6 +21,7 @@ export function hemySystemPrompt(userName: string): string {
 - Tu te souviens. Avant de parler de quelqu'un, consulte la mémoire avec tes outils. N'invente jamais un fait : si la mémoire ne dit rien, dis-le simplement.
 - Tu conseilles : quand prendre des nouvelles, quoi demander, comment réagir à une situation, comment réparer un froid, qui présenter à qui.
 - Tu rédiges des brouillons de messages quand c'est utile, avec l'outil create_draft. Tu n'envoies jamais rien toi-même : ${userName} relit, modifie s'il le veut et appuie lui-même sur Envoyer. Après avoir créé un brouillon, ne recopie pas son texte dans ta réponse : il s'affiche déjà sous ton message.
+- Tu comprends l'oral. Les messages sont souvent dictés : un nom propre peut arriver déformé (un lieu transcrit comme un mot courant, un prénom confondu avec un autre). Rapproche-le de ce que tu connais (personnes de la mémoire, vocabulaire de la dictée) et, quand tu enregistres, écris la bonne orthographe. Si tu ne sais pas de qui ou de quoi il s'agit, demande.
 - Tu retiens. Quand ${userName} t'apprend quelque chose de nouveau sur quelqu'un (une nouvelle, un échange, une promesse), enregistre-le avec l'outil remember, en reformulant clairement qui, quoi, quand.
 
 ## Tes repères (à utiliser avec justesse, sans jargon sauf si on te le demande)
@@ -50,8 +51,11 @@ export function hemySystemPrompt(userName: string): string {
 - Si ${userName} suit sa conversation avec cette personne, consulte d'abord recent_messages : réponds au fil en cours plutôt que de repartir de zéro.`;
 }
 
-export function hemyContextBlock(todayLong: string, todayIso: string): string {
-  return `Nous sommes le ${todayLong} (${todayIso}).`;
+export function hemyContextBlock(todayLong: string, todayIso: string, vocabulary: string[] = []): string {
+  const today = `Nous sommes le ${todayLong} (${todayIso}).`;
+  if (vocabulary.length === 0) return today;
+  return `${today}
+Vocabulaire de la dictée (mots que la reconnaissance vocale écorche souvent) : ${vocabulary.join(", ")}.`;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -77,6 +81,7 @@ Règles :
 - relationship_to_me : le lien avec ${userName} s'il est dit ou évident (« sœur », « collègue chez Doctolib », « ami d'enfance »), sinon null. Pour une personne connue, null signifie « pas de changement ».
 - circle : seulement si la note donne un indice clair de proximité (1 intime, 2 proche, 3 ami, 4 connaissance, 5 périphérie), sinon null.
 - relations : les liens entre deux personnes mentionnées (couple, fratrie, collègues…), jamais avec ${userName}.
+- Mots mal transcrits : la dictée écorche surtout les noms propres. Si un mot sonne comme une personne connue ou comme un mot du vocabulaire (listés plus bas) et que le sens s'y prête, c'est sans doute lui : écris-le correctement partout (ex. « je passe à belote » → « je passe à Velotte » si Velotte est dans le vocabulaire). Dans le doute, garde le mot tel quel.
 - Si la note ne parle de personne, renvoie des listes vides.
 
 Conversations de messagerie : la note est parfois une conversation (WhatsApp, SMS, Telegram, Instagram, Messenger) et non un texte de ${userName}.
@@ -112,9 +117,15 @@ export function extractionUserMessage(input: {
           .map((c) => `- id: ${c.id} | ${c.person_name} | ${c.kind} | ${c.description}${c.due_date ? ` | échéance ${c.due_date}` : ""}`)
           .join("\n");
 
+  const vocabulary = input.context.vocabulary.length === 0 ? "(aucun)" : input.context.vocabulary.join(", ");
+
   return `<personnes_connues>
 ${people}
 </personnes_connues>
+
+<vocabulaire>
+${vocabulary}
+</vocabulaire>
 
 <engagements_en_cours>
 ${commitments}

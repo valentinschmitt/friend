@@ -1,4 +1,5 @@
 import type { Queryable } from "../db/client.js";
+import { listVocabulary } from "./vocabulary.js";
 
 /**
  * Lectures du graphe social, utilisées par l'API (écrans de l'appli) et par Hemy (ses outils).
@@ -207,7 +208,8 @@ export async function extractionContext(db: Queryable) {
      FROM commitments c JOIN persons p ON p.id = c.person_id
      WHERE c.status = 'open' ORDER BY c.due_date ASC NULLS LAST`,
   );
-  return { people, openCommitments };
+  const vocabulary = await listVocabulary(db);
+  return { people, openCommitments, vocabulary };
 }
 
 export type ExtractionContext = Awaited<ReturnType<typeof extractionContext>>;
