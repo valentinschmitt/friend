@@ -1,8 +1,8 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { DraftCard } from '@/components/draft-card';
-import { Button, Card, ErrorText, Muted } from '@/components/ui';
+import { Button, Card, ErrorText, Muted, Text } from '@/components/ui';
 import { api, type Review } from '@/lib/api';
 import { allowExactAlarm, needsExactAlarm, notificationsAllowed, syncMorningNotifications } from '@/lib/morning';
 import { morningStore } from '@/lib/settings';
@@ -80,6 +80,8 @@ export default function TodayScreen() {
       contentContainerStyle={styles.page}
       refreshControl={
         <RefreshControl
+          colors={[c.text]}
+          tintColor={c.platinum}
           refreshing={refreshing}
           onRefresh={async () => {
             setRefreshing(true);
@@ -88,7 +90,10 @@ export default function TodayScreen() {
           }}
         />
       }>
-      <Text style={[styles.date, { color: c.muted }]}>{longDate(day)}</Text>
+      <View style={{ gap: 10 }}>
+        <Text style={[styles.date, { color: c.muted }]}>{longDate(day)}</Text>
+        <View style={[styles.rule, { backgroundColor: c.platinum }]} />
+      </View>
 
       {notice === 'denied' && (
         <Card>
@@ -122,21 +127,28 @@ export default function TodayScreen() {
 
       {preparing && (
         <Card style={styles.preparing}>
-          <ActivityIndicator color={c.accent} />
+          <ActivityIndicator color={c.platinum} />
           <Muted style={{ flex: 1 }}>Hemy passe ton cercle en revue… Ça prend une trentaine de secondes.</Muted>
         </Card>
       )}
 
       {!preparing && review && (
         <>
-          <Text style={[styles.intro, { color: c.text }]}>{review.intro}</Text>
+          <Text serif style={styles.intro}>
+            {review.intro}
+          </Text>
           {review.items.map((item, i) => (
             <View key={`${item.person_id}-${i}`} style={{ gap: 8 }}>
               <Card>
-                <Pressable onPress={() => router.push({ pathname: '/person/[id]', params: { id: item.person_id } })}>
-                  <Text style={[styles.person, { color: c.accent }]}>{item.person_name}</Text>
+                <Pressable
+                  onPress={() => router.push({ pathname: '/person/[id]', params: { id: item.person_id } })}
+                  style={styles.personRow}>
+                  <Text style={[styles.index, { color: c.platinum }]}>{String(i + 1).padStart(2, '0')}</Text>
+                  <Text style={styles.person}>{item.person_name}</Text>
                 </Pressable>
-                <Text style={[styles.action, { color: c.text }]}>{item.action}</Text>
+                <Text serif style={styles.action}>
+                  {item.action}
+                </Text>
                 <Muted>{item.why}</Muted>
               </Card>
               {item.draft && item.draft.status !== 'discarded' && <DraftCard draft={{ ...item.draft, rationale: null }} />}
@@ -156,10 +168,13 @@ export default function TodayScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 16, gap: 12 },
-  date: { fontSize: 14, fontWeight: '600', textTransform: 'capitalize' },
-  intro: { fontSize: 20, lineHeight: 27, fontWeight: '600' },
-  person: { fontSize: 14, fontWeight: '700' },
-  action: { fontSize: 17, lineHeight: 23, fontWeight: '600' },
+  page: { padding: 20, gap: 14 },
+  date: { fontSize: 11, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1.6 },
+  rule: { width: 32, height: 1 },
+  intro: { fontSize: 24, lineHeight: 33, marginBottom: 6 },
+  personRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+  index: { fontSize: 12, fontWeight: '600', letterSpacing: 1 },
+  person: { fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 1.4 },
+  action: { fontSize: 19, lineHeight: 26 },
   preparing: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

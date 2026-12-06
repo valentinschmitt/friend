@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { Button, Card, ErrorText, Muted, SectionTitle } from '@/components/ui';
+import { Linking, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Button, Card, ErrorText, Muted, SectionTitle, Text, TextInput } from '@/components/ui';
 import { api } from '@/lib/api';
 import {
   allowExactAlarm,
@@ -63,8 +63,8 @@ function MorningSettings() {
       <SectionTitle>Revue du matin</SectionTitle>
       <Card>
         <View style={styles.row}>
-          <Text style={{ color: c.text, fontSize: 16, flex: 1 }}>Notification chaque matin</Text>
-          <Switch value={enabled} onValueChange={(v) => save({ enabled: v, time }, v)} trackColor={{ true: c.accent }} />
+          <Text style={{ fontSize: 16, flex: 1 }}>Notification chaque matin</Text>
+          <Switch value={enabled} onValueChange={(v) => save({ enabled: v, time }, v)} trackColor={{ true: c.text, false: c.border }} thumbColor={c.background} />
         </View>
         {enabled && (
           <View style={styles.row}>
@@ -75,7 +75,7 @@ function MorningSettings() {
               onEndEditing={() => save({ enabled, time })}
               keyboardType="numbers-and-punctuation"
               maxLength={5}
-              style={[styles.field, styles.time, { color: c.text, borderColor: c.border }]}
+              style={styles.time}
             />
           </View>
         )}
@@ -174,10 +174,9 @@ function VocabularySettings() {
           value={text}
           onChangeText={setText}
           placeholder="Ex. : Velotte, Chaprais, Mamoune"
-          placeholderTextColor={c.muted}
           multiline
           autoCorrect={false}
-          style={[styles.field, { color: c.text, borderColor: c.border, minHeight: 70, textAlignVertical: 'top' }]}
+          style={{ minHeight: 70, textAlignVertical: 'top' }}
         />
         {names.length > 0 && (
           <Muted>
@@ -228,11 +227,9 @@ export default function SettingsScreen() {
             value={serverUrl}
             onChangeText={setServerUrl}
             placeholder="http://192.168.1.20:8787"
-            placeholderTextColor={c.muted}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
-            style={[styles.field, { color: c.text, borderColor: c.border }]}
           />
         </View>
         <View style={{ gap: 4 }}>
@@ -243,7 +240,6 @@ export default function SettingsScreen() {
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
-            style={[styles.field, { color: c.text, borderColor: c.border }]}
           />
         </View>
         <Button title="Enregistrer et tester" onPress={saveAndTest} loading={testing} />
@@ -266,8 +262,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 16, gap: 12 },
-  field: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 10, fontSize: 15 },
+  page: { padding: 20, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   time: { width: 80, textAlign: 'center' },
 });

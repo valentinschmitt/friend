@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Card, ErrorText, Muted, Pill, SectionTitle } from '@/components/ui';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { Avatar, Card, ErrorText, Muted, Pill, SectionTitle, Text } from '@/components/ui';
 import { api, type PersonSummary, type UpcomingItem } from '@/lib/api';
 import { CIRCLES, COMMITMENT_LABELS, formatDate, sinceLabel, useColors } from '@/lib/theme';
 
@@ -40,6 +40,8 @@ export default function PeopleScreen() {
       contentContainerStyle={styles.page}
       refreshControl={
         <RefreshControl
+          colors={[c.text]}
+          tintColor={c.platinum}
           refreshing={refreshing}
           onRefresh={async () => {
             setRefreshing(true);
@@ -56,9 +58,9 @@ export default function PeopleScreen() {
           <Card>
             {upcoming.map((u) => (
               <Pressable key={`${u.type}-${u.id}-${u.date}`} onPress={() => open(u.person_id)} style={styles.upcoming}>
-                <Text style={[styles.date, { color: u.overdue ? c.danger : c.accent }]}>{formatDate(u.date)}</Text>
+                <Text style={[styles.date, { color: u.overdue ? c.danger : c.text }]}>{formatDate(u.date)}</Text>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: c.text, fontWeight: '600' }}>
+                  <Text style={{ fontWeight: '600', fontSize: 15 }}>
                     {u.person_name} · {COMMITMENT_LABELS[u.kind] ?? u.kind}
                   </Text>
                   <Muted>{u.description}</Muted>
@@ -74,7 +76,7 @@ export default function PeopleScreen() {
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {(['circle', 'last_contact'] as const).map((s) => (
             <Pressable key={s} onPress={() => setSort(s)}>
-              <Pill label={s === 'circle' ? 'Par cercle' : 'À recontacter'} tone={sort === s ? 'accent' : 'neutral'} />
+              <Pill label={s === 'circle' ? 'Par cercle' : 'À recontacter'} tone={sort === s ? 'selected' : 'neutral'} />
             </Pressable>
           ))}
         </View>
@@ -87,11 +89,11 @@ export default function PeopleScreen() {
       {people?.map((p) => (
         <Pressable key={p.id} onPress={() => open(p.id)}>
           <Card style={styles.row}>
-            <View style={[styles.avatar, { backgroundColor: c.accent }]}>
-              <Text style={{ color: c.accentText, fontWeight: '700', fontSize: 18 }}>{p.name.slice(0, 1).toUpperCase()}</Text>
-            </View>
+            <Avatar name={p.name} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={[styles.name, { color: c.text }]}>{p.name}</Text>
+              <Text serif style={styles.name}>
+                {p.name}
+              </Text>
               <Muted>{[p.relationship, p.circle ? CIRCLES[p.circle] : null].filter(Boolean).join(' · ') || 'Lien à préciser'}</Muted>
             </View>
             <View style={{ alignItems: 'flex-end', gap: 4 }}>
@@ -106,11 +108,10 @@ export default function PeopleScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: 16, gap: 10 },
+  page: { padding: 20, gap: 10 },
   upcoming: { flexDirection: 'row', gap: 12, paddingVertical: 4 },
-  date: { width: 56, fontWeight: '700' },
-  sortRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  name: { fontSize: 16, fontWeight: '700' },
+  date: { width: 56, fontWeight: '600', fontSize: 13, letterSpacing: 0.3, paddingTop: 1 },
+  sortRow: { gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
+  name: { fontSize: 18, fontWeight: '600' },
 });

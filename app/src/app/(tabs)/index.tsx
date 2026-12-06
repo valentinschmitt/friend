@@ -2,12 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, View } from 'react-native';
 import { DraftCard } from '@/components/draft-card';
-import { ErrorText, Muted } from '@/components/ui';
+import { ErrorText, Muted, Text, TextInput } from '@/components/ui';
 import { api, type Draft } from '@/lib/api';
 import { conversationStore } from '@/lib/settings';
-import { useColors } from '@/lib/theme';
+import { radius, useColors } from '@/lib/theme';
 
 // Le micro n'existe que dans l'APK ou un development build (pas dans Expo Go).
 let Dictation: {
@@ -76,11 +76,11 @@ export default function ChatScreen() {
     navigation.setOptions({
       headerLeft: () => (
         <Pressable accessibilityLabel="Nouvelle conversation" onPress={newConversation} style={{ paddingHorizontal: 16 }}>
-          <Ionicons name="create-outline" size={22} color={c.muted} />
+          <Ionicons name="create-outline" size={21} color={c.text} />
         </Pressable>
       ),
     });
-  }, [navigation, newConversation, c.muted]);
+  }, [navigation, newConversation, c.text]);
 
   async function send(text: string) {
     const message = text.trim();
@@ -119,13 +119,20 @@ export default function ChatScreen() {
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={[styles.hello, { color: c.text }]}>Salut 👋</Text>
-            <Muted style={{ textAlign: 'center' }}>
+            <Text serif style={styles.hello}>
+              Salut.
+            </Text>
+            <View style={[styles.rule, { backgroundColor: c.platinum }]} />
+            <Muted style={{ textAlign: 'center', marginBottom: 12 }}>
               Raconte-moi tes nouvelles, demande-moi qui appeler, ou fais-toi aider pour un message.
             </Muted>
             {SUGGESTIONS.map((s) => (
-              <Pressable key={s} onPress={() => send(s)} style={[styles.suggestion, { borderColor: c.border, backgroundColor: c.card }]}>
-                <Text style={{ color: c.text }}>{s}</Text>
+              <Pressable
+                key={s}
+                onPress={() => send(s)}
+                style={({ pressed }) => [styles.suggestion, { backgroundColor: c.card }, pressed && { opacity: 0.6 }]}>
+                <Text style={{ flex: 1, fontSize: 15 }}>{s}</Text>
+                <Ionicons name="arrow-forward" size={16} color={c.platinum} />
               </Pressable>
             ))}
           </View>
@@ -136,8 +143,8 @@ export default function ChatScreen() {
               style={[
                 styles.bubble,
                 item.role === 'user'
-                  ? { alignSelf: 'flex-end', backgroundColor: c.bubbleMe }
-                  : { alignSelf: 'flex-start', backgroundColor: c.bubbleHemy, borderColor: c.border, borderWidth: StyleSheet.hairlineWidth },
+                  ? { alignSelf: 'flex-end', backgroundColor: c.bubbleMe, borderBottomRightRadius: 6 }
+                  : { alignSelf: 'flex-start', backgroundColor: c.bubbleHemy, borderBottomLeftRadius: 6 },
               ]}>
               <Text style={[styles.bubbleText, { color: item.role === 'user' ? c.bubbleMeText : c.text }]}>{item.content}</Text>
             </View>
@@ -152,7 +159,7 @@ export default function ChatScreen() {
             ))}
             {sending && (
               <View style={styles.thinking}>
-                <ActivityIndicator color={c.accent} />
+                <ActivityIndicator color={c.platinum} />
                 <Muted>Hemy réfléchit…</Muted>
               </View>
             )}
@@ -160,14 +167,13 @@ export default function ChatScreen() {
           </View>
         }
       />
-      <View style={[styles.composer, { borderTopColor: c.border, backgroundColor: c.card }]}>
+      <View style={[styles.composer, { borderTopColor: c.border, backgroundColor: c.background }]}>
         <TextInput
           value={input}
           onChangeText={setInput}
           placeholder="Écris ou dicte à Hemy…"
-          placeholderTextColor={c.muted}
           multiline
-          style={[styles.input, { color: c.text, backgroundColor: c.background }]}
+          style={[styles.input, { backgroundColor: c.card, borderColor: c.card }]}
         />
         {Dictation && (
           <Dictation.MicButton value={input} onText={setInput} onError={setError} />
@@ -176,7 +182,7 @@ export default function ChatScreen() {
           accessibilityLabel="Envoyer à Hemy"
           onPress={() => send(input)}
           disabled={sending || !input.trim()}
-          style={[styles.send, { backgroundColor: c.accent, opacity: sending || !input.trim() ? 0.5 : 1 }]}>
+          style={[styles.send, { backgroundColor: c.accent, opacity: sending || !input.trim() ? 0.25 : 1 }]}>
           <Ionicons name="arrow-up" size={22} color={c.accentText} />
         </Pressable>
       </View>
@@ -185,14 +191,15 @@ export default function ChatScreen() {
 }
 
 const styles = StyleSheet.create({
-  list: { padding: 16, gap: 12, flexGrow: 1 },
-  empty: { flex: 1, justifyContent: 'center', alignItems: 'stretch', gap: 12, paddingVertical: 32 },
-  hello: { fontSize: 28, fontWeight: '700', textAlign: 'center' },
-  suggestion: { borderWidth: 1, borderRadius: 14, padding: 12 },
-  bubble: { maxWidth: '85%', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
-  bubbleText: { fontSize: 16, lineHeight: 22 },
+  list: { padding: 20, gap: 14, flexGrow: 1 },
+  empty: { flex: 1, justifyContent: 'center', alignItems: 'stretch', gap: 10, paddingVertical: 32 },
+  hello: { fontSize: 40, lineHeight: 52, textAlign: 'center' },
+  rule: { width: 32, height: 1, alignSelf: 'center', marginBottom: 6 },
+  suggestion: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.field, paddingHorizontal: 16, paddingVertical: 14 },
+  bubble: { maxWidth: '85%', borderRadius: radius.bubble, paddingHorizontal: 16, paddingVertical: 11 },
+  bubbleText: { fontSize: 16, lineHeight: 23 },
   thinking: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, padding: 10, borderTopWidth: StyleSheet.hairlineWidth },
-  input: { flex: 1, borderRadius: 20, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, fontSize: 16, maxHeight: 140 },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  input: { flex: 1, borderRadius: 21, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, fontSize: 16, maxHeight: 140 },
   send: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
 });
