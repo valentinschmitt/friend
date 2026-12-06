@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture de Hemy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work : une planche technique, dense et ordonnée
+   IDEA le plan d'implantation d'un système, trois sites en aplats de couleur
+   PICTURE le schéma des trois machines et des services externes, le trajet principal en magenta
+   COLOUR bandeau bleu oxford, panneaux blancs, magenta pour le trajet d'une requête ; nuit #070f26
+   TYPE Red Hat Display 700 + Red Hat Text
+   LAYOUT titre dans le bandeau, schéma pleine largeur dessous ; puis parcours en 4 colonnes, routes, tables, code */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#070f26);--ink:light-dark(#0b1f4b,#e6ebf7);--mut:light-dark(#4a5778,#a3b3d8);--line:light-dark(#b9c3da,#2f4173);--box:light-dark(#ffffff,#0a1636);--za:light-dark(#e7eefc,#10214c);--zb:light-dark(#f2f3f8,#0c1838);--zc:light-dark(#efeaf8,#1a1a45);--acc:light-dark(#e0115f,#ff5592);--soft:light-dark(#fbe7ef,#3a1030)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px);text-wrap:balance;max-width:20ch}
+h2{font-size:26px;margin-bottom:6px}
+h3{font-size:18px;margin-bottom:10px}
+p{margin:0 0 12px;max-width:68ch}
+code{font:500 .88em/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.top{background:#0b1f4b;color:#fff;padding-bottom:28px}
+.top .lede{color:#cdd7f0;font-size:17px;margin-top:14px}
+.nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:20px;font-size:15px}
+.nav a{color:#fff;text-decoration:none;border-bottom:1px solid #ffffff55;padding-block:6px}
+.nav a:hover,.nav a:focus-visible{border-color:#ff5592;outline:none}
+.mapband{padding-top:24px}
+.scroll{overflow-x:auto}
+.map{display:block;width:100%;min-width:900px;height:auto}
+figcaption{color:var(--mut);font-size:14px;margin-top:10px;max-width:90ch}
+.map text{fill:var(--ink);font-family:"Red Hat Text",system-ui,sans-serif;font-size:12.5px}
+.map .h{font:700 17px "Red Hat Display",system-ui,sans-serif}
+.map .b{font-weight:600;font-size:13.5px}
+.map .s{fill:var(--mut);font-size:12px}
+.map .lab{fill:var(--mut);font-size:12px;font-weight:600}
+.map .gt{fill:#fff;font-weight:600;font-size:13px}
+.map .at{fill:var(--acc);font-weight:600;font-size:12px}
+.map .za{fill:var(--za)}.map .zb{fill:var(--zb)}.map .zc{fill:var(--zc)}
+.map .bx{fill:var(--box);stroke:var(--line)}
+.map .ex{fill:var(--box);stroke:var(--ink);stroke-dasharray:5 4}
+.map .gate{fill:light-dark(#0b1f4b,#2a4aa0)}
+.map .ln{stroke:var(--ink);stroke-width:1.6;fill:none}
+.map .la{stroke:var(--acc);stroke-width:2.6;fill:none}
+.map .ld{stroke:var(--mut);stroke-width:1.6;fill:none;stroke-dasharray:6 5}
+.map .mk{fill:var(--ink)}.map .mka{fill:var(--acc)}.map .mkd{fill:var(--mut)}
+.map .pulse{fill:var(--acc)}
+.hint{display:none;font-size:13px;color:var(--mut);margin:0 0 8px}
+@media(max-width:900px){.hint{display:block}}
+.legend{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:26px;height:0;border-top:3px solid var(--acc);vertical-align:middle;margin-right:8px}
+.legend i.k{border-top:2px solid var(--ink)}.legend i.d{border-top:2px dashed var(--mut)}
+section{border-top:1px solid var(--line)}
+.sub{color:var(--mut);margin-bottom:22px}
+.flows{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.flow{background:var(--zb);border-radius:12px;padding:18px 18px 8px}
+.flow ol{list-style:none;margin:0;padding:0}
+.flow li{position:relative;padding:0 0 14px 22px;font-size:15px;line-height:1.45}
+.flow li::before{content:"";position:absolute;left:0;top:6px;width:10px;height:10px;border-radius:50%;background:var(--bg);border:2.5px solid var(--acc)}
+.flow li::after{content:"";position:absolute;left:5px;top:18px;bottom:2px;border-left:2px solid var(--line)}
+.flow li:last-child::after{display:none}
+.flow .who{display:inline-block;font-size:13px;font-weight:600;color:var(--acc);background:var(--soft);border-radius:4px;padding:1px 7px;margin-bottom:12px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mut);font-size:13px;border-bottom:2px solid var(--ink);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--line);padding:9px 10px 9px 0;vertical-align:top}
+td:first-child{white-space:nowrap}
+.verb{display:inline-block;min-width:5em;font:600 12px ui-monospace,Menlo,monospace;color:var(--acc)}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:14px}
+.grp{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.grp h3{font-size:16px;margin-bottom:6px}
+.grp p{font-size:14px;color:var(--mut);margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 13px ui-monospace,Menlo,monospace;background:var(--zb);border-radius:5px;padding:3px 8px}
+.chip.key{background:light-dark(#0b1f4b,#2a4aa0);color:#fff}
+td code{overflow-wrap:normal}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin:0;padding:0;list-style:none}
+.tools li{padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.tools code{display:block;color:var(--acc);font-weight:600}
+.tree{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.tree div{background:var(--za);border-radius:12px;padding:16px 18px}
+.tree h3{font:600 16px ui-monospace,Menlo,monospace;margin-bottom:10px}
+.tree dl{margin:0;font-size:14px}
+.tree dt{font:600 13px ui-monospace,Menlo,monospace;margin-top:8px}
+.tree dd{margin:0;color:var(--mut)}
+.foot{color:var(--mut);font-size:14px}
+@media(max-width:980px){.flows,.tree{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.flows,.tree,.tools{grid-template-columns:minmax(0,1fr)}table{font-size:14px}td:first-child{white-space:normal}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0}.stack td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mut)}}
+@media(prefers-reduced-motion:reduce){.pulse{display:none}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+  <div class="in">
+    <h1>Hemy&nbsp;: une appli, un serveur et des passerelles</h1>
+    <p class="lede">Le téléphone dicte et affiche, le serveur sur Vercel tient la mémoire et parle à Claude, et un petit serveur à part relie les messageries. Tout passe par une seule API protégée par un jeton.</p>
+    <nav class="nav" aria-label="Sections">
+      <a href="#parcours">Quatre parcours</a>
+      <a href="#routes">Routes de l'API</a>
+      <a href="#memoire">La mémoire</a>
+      <a href="#agent">L'agent et ses outils</a>
+      <a href="#code">Où vit le code</a>
+    </nav>
+  </div>
+</header>
+
+<div class="band mapband">
+  <figure class="in" style="margin:0 auto">
+    <p class="hint">Le schéma défile sur le côté.</p>
+    <div class="scroll">
+    <svg class="map" viewBox="0 0 1200 760" role="img" aria-label="Le téléphone appelle l'API Hono du serveur Hemy sur Vercel, qui stocke la mémoire dans Postgres (Neon) et appelle l'API Claude ; un serveur de passerelles Matrix relie WhatsApp, SMS, Telegram, Instagram et Messenger.">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="ara" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="mka" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="ard" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mkd" d="M0 0L10 5L0 10z"/></marker>
+      </defs>
+
+      <!-- Téléphone -->
+      <rect class="za" x="20" y="60" width="340" height="640" rx="14"/>
+      <text class="h" x="40" y="92">Téléphone Android</text>
+      <text class="s" x="40" y="112">Expo · React Native · expo-router</text>
+      <text class="lab" x="40" y="142">Onglets</text>
+      <g id="tabs"></g>
+      <text class="lab" x="40" y="294">Écrans empilés</text>
+      <rect class="bx" x="40" y="440" width="310" height="50" rx="8"/>
+      <text class="b" x="56" y="461">lib/api.ts</text>
+      <text class="s" x="56" y="479">client HTTP, seul point de sortie réseau</text>
+      <rect class="bx" x="40" y="506" width="310" height="176" rx="8"/>
+      <text class="b" x="56" y="530">Sur l'appareil, sans serveur</text>
+      <text x="56" y="556">Dictée transcrite sur place</text>
+      <text x="56" y="580">Voix de Hemy : synthèse d'Android</text>
+      <text x="56" y="604">Notifications du matin, 14 jours d'avance</text>
+      <text x="56" y="628">Jeton dans le coffre-fort chiffré</text>
+      <text x="56" y="652">« Envoyer » ouvre WhatsApp, SMS…</text>
+
+      <!-- Serveur Hemy -->
+      <rect class="zb" x="420" y="60" width="460" height="470" rx="14"/>
+      <text class="h" x="510" y="92">Serveur Hemy</text>
+      <text class="s" x="510" y="112">Node · TypeScript · Vercel, Francfort</text>
+      <rect class="gate" x="440" y="80" width="50" height="432" rx="8"/>
+      <text class="gt" transform="translate(470 296) rotate(-90)" text-anchor="middle">API Hono · /api par jeton · /cron par secret</text>
+      <rect class="bx" x="510" y="128" width="350" height="104" rx="8"/>
+      <text class="b" x="526" y="151">llm/  — parler à Claude</text>
+      <text x="526" y="175">Agent Hemy : boucle d'outils, 10 outils</text>
+      <text x="526" y="197">Extraction : note → JSON strict (zod)</text>
+      <text x="526" y="219">Revue du matin · prompts en français</text>
+      <rect class="bx" x="510" y="244" width="350" height="104" rx="8"/>
+      <text class="b" x="526" y="267">memory/  — le graphe social</text>
+      <text x="526" y="291">notes → extraction → ingest</text>
+      <text x="526" y="313">queries · à venir · tour du cercle</text>
+      <text x="526" y="335">reviews · drafts · conversations</text>
+      <rect class="bx" x="510" y="360" width="350" height="44" rx="8"/>
+      <text class="b" x="526" y="387">db/  — Postgres (Neon, ou PGlite en local)</text>
+      <rect class="bx" x="510" y="416" width="350" height="96" rx="8"/>
+      <text class="b" x="526" y="439">messaging/  — le client Matrix</text>
+      <text x="526" y="463">sync · digest : 45 min de calme → note</text>
+      <text x="526" y="485">envoi des brouillons · purge à 30 jours</text>
+
+      <!-- Externes à droite -->
+      <rect class="ex" x="960" y="80" width="220" height="200" rx="10"/>
+      <text class="h" x="978" y="110">API Claude</text>
+      <text class="s" x="978" y="130">un modèle par tâche</text>
+      <text x="978" y="160">Discussion : Sonnet 5.5</text>
+      <text x="978" y="184">Extraction : Sonnet 5.5</text>
+      <text x="978" y="208">Revue : Opus 5.5</text>
+      <text class="s" x="978" y="238">conversation mise en cache</text>
+      <text class="s" x="978" y="258">repli automatique si refus</text>
+      <rect class="ex" x="960" y="330" width="220" height="104" rx="10"/>
+      <text class="h" x="978" y="360">Neon Postgres</text>
+      <text class="s" x="978" y="380">Francfort</text>
+      <text x="978" y="410">15 tables, créées au 1er appel</text>
+
+      <!-- Vercel Cron -->
+      <rect class="ex" x="420" y="10" width="190" height="34" rx="17"/>
+      <text class="b" x="515" y="32" text-anchor="middle">Vercel Cron · 3 h UTC</text>
+      <text class="s" x="624" y="32">prépare la revue du matin</text>
+      <path class="ln" d="M465 44V78" marker-end="url(#ar)"/>
+
+      <!-- Passerelles -->
+      <rect class="zc" x="420" y="580" width="520" height="130" rx="14"/>
+      <text class="h" x="440" y="608">Serveur des passerelles</text>
+      <text class="s" x="648" y="608">petit VPS · Docker Compose</text>
+      <g id="bridges"></g>
+      <rect class="ex" x="960" y="580" width="220" height="130" rx="10"/>
+      <text class="h" x="978" y="608">Messageries</text>
+      <text x="978" y="636">WhatsApp</text><text x="1080" y="636">Telegram</text>
+      <text x="978" y="660">SMS / RCS</text><text x="1080" y="660">Instagram</text>
+      <text x="978" y="684">Messenger</text>
+      <path class="ln" d="M922 658H956" marker-end="url(#ar)"/>
+
+      <!-- Liaisons -->
+      <path id="route" class="la" d="M350 465H436" marker-end="url(#ara)"/>
+      <text class="at" x="393" y="452" text-anchor="middle">HTTPS</text>
+      <text class="at" x="393" y="486" text-anchor="middle">+ jeton</text>
+      <path class="la" d="M860 180H956" marker-end="url(#ara)"/>
+      <text class="at" x="908" y="170" text-anchor="middle">Messages</text>
+      <text class="at" x="908" y="200" text-anchor="middle">+ outils</text>
+      <path class="ln" d="M860 382H956" marker-end="url(#ar)"/>
+      <text x="908" y="372" text-anchor="middle">SQL</text>
+      <path class="ln" d="M465 624V516" marker-end="url(#ar)"/>
+      <text x="475" y="560">toutes les 15 min</text>
+      <path class="ln" d="M612 514V622" marker-start="url(#ar)" marker-end="url(#ar)"/>
+      <text x="622" y="552">API Matrix :</text>
+      <text x="622" y="568">lit et envoie</text>
+      <path class="ld" d="M190 700V738H1070V714" marker-end="url(#ard)"/>
+      <text class="s" x="630" y="732" text-anchor="middle">Sans passerelle : « Envoyer » ouvre l'appli de messagerie avec le texte prêt, et c'est toi qui envoies</text>
+      <circle class="pulse" r="5"><animateMotion dur="2.4s" repeatCount="indefinite" path="M350 465H436"/></circle>
+    </svg>
+    </div>
+    <div class="legend"><span><i></i>trajet d'une demande : appli → serveur → Claude</span><span><i class="k"></i>appel entre machines</span><span><i class="d"></i>chemin sans serveur</span></div>
+    <figcaption>Trois machines : le téléphone, le serveur Hemy (Vercel + Neon), le serveur des passerelles. Les passerelles tournent en continu, ce que Vercel ne permet pas : elles vivent à part et préviennent Hemy toutes les 15 minutes. Sans elles, tout le reste fonctionne.</figcaption>
+  </figure>
+</div>
+
+<section class="band" id="parcours">
+  <div class="in">
+    <h2>Quatre parcours traversent les trois machines</h2>
+    <p class="sub">Chaque fonctionnalité suit le même chemin : un écran appelle une route, la route appelle un module de mémoire, le module appelle Claude si besoin.</p>
+    <div class="flows" id="flows"></div>
+  </div>
+</section>
+
+<section class="band" id="routes">
+  <div class="in two">
+    <div>
+      <h2>23 routes sous un même jeton</h2>
+      <p class="sub">Sous <code>/api</code>, chaque appel porte <code>HEMY_API_TOKEN</code>. Les deux routes <code>/cron</code> sont protégées par <code>CRON_SECRET</code>.</p>
+      <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Route</th><th>Appelée par</th><th>Côté serveur</th></tr></thead>
+        <tbody id="routes-body"></tbody>
+      </table>
+      </div>
+    </div>
+    <div>
+      <h2>Un modèle par tâche</h2>
+      <p class="sub">Le plus cher seulement là où il se voit. <code>HEMY_MODEL</code> les remplace tous d'un coup.</p>
+      <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Tâche</th><th>Modèle</th><th>Variable</th></tr></thead>
+        <tbody>
+          <tr><td>Discussion, écrite ou à voix haute</td><td>Sonnet 5.5</td><td><code>HEMY_CHAT_MODEL</code></td></tr>
+          <tr><td>Notes et messages vers la mémoire</td><td>Sonnet 5.5</td><td><code>HEMY_EXTRACT_MODEL</code></td></tr>
+          <tr><td>Revue du matin, un appel par jour</td><td>Opus 5.5</td><td><code>HEMY_REVIEW_MODEL</code></td></tr>
+        </tbody>
+      </table>
+      </div>
+      <h3 style="margin-top:34px">Assemblage au démarrage</h3>
+      <p><code>bootstrap.ts</code> vérifie le jeton, ouvre la base (Neon si <code>DATABASE_URL</code>, sinon PGlite dans <code>server/data/</code>), crée les trois clients Claude et le client Matrix si <code>MATRIX_HOMESERVER_URL</code> est défini, puis branche tout dans <code>http.ts</code>.</p>
+      <p>Sur Vercel, <code>index.ts</code> assemble le serveur à la première requête et réessaie si la base ne répond pas. En local, <code>dev.ts</code> écoute sur le port 8787, ouvert au Wi-Fi.</p>
+      <p>Les tests (<code>server/test</code>, vitest) passent l'extraction, l'agent et la revue en paramètres : ils tournent avec un faux Claude et une base en mémoire.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="memoire">
+  <div class="in">
+    <h2>La mémoire : 15 tables autour de <code>persons</code></h2>
+    <p class="sub">Presque tout pointe vers une personne, et chaque élément du graphe garde la note d'où il vient (<code>note_id</code>). « Oublier » une personne efface en cascade ses faits, liens, échanges, engagements et brouillons.</p>
+    <div class="groups" id="groups"></div>
+  </div>
+</section>
+
+<section class="band" id="agent">
+  <div class="in two">
+    <div>
+      <h2>L'agent Hemy et ses 10 outils</h2>
+      <p class="sub">À chaque message, le serveur recharge les 40 derniers échanges et laisse Claude enchaîner jusqu'à 12 appels d'outils avant de répondre. Les brouillons créés pendant le tour reviennent avec la réponse.</p>
+      <ul class="tools" id="tools"></ul>
+    </div>
+    <div>
+      <h2>Les principes, dans le code</h2>
+      <p><strong>Hemy suggère, tu décides.</strong> <code>create_draft</code> ne fait qu'enregistrer un brouillon. L'envoi demande ton appui : lien direct depuis le téléphone, ou <code>POST /drafts/:id/send</code> par la passerelle après confirmation.</p>
+      <p><strong>L'audio reste sur le téléphone.</strong> Seul le texte transcrit part au serveur. Le lexique (<code>/vocabulary</code>) aide la dictée à reconnaître les prénoms du cercle.</p>
+      <p><strong>Les messages ne s'accumulent pas.</strong> Seules les conversations suivies sont lues ; elles deviennent des notes puis sont effacées après 30 jours.</p>
+      <p><strong>Les repères de Hemy sont du texte.</strong> Dunbar, Gottman, Reis… vivent dans <code>server/src/llm/prompts.ts</code>, en français, modifiables sans toucher au reste.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="code">
+  <div class="in">
+    <h2>Où vit le code</h2>
+    <p class="sub">TypeScript partout, environ 3 200 lignes côté serveur.</p>
+    <div class="tree" id="tree"></div>
+    <p class="foot" style="margin-top:26px">Carte établie à partir du dépôt (branche principale, après la fusion de la PR n° 2).</p>
+  </div>
+</section>
+
+<script>
+{
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const box = (x, y, w, t, s) => `<rect class="bx" x="${x}" y="${y}" width="${w}" height="52" rx="8"/><text class="b" x="${x+12}" y="${y+22}">${esc(t)}</text><text class="s" x="${x+12}" y="${y+40}">${esc(s)}</text>`;
+
+  const screens = [
+    [40,150,'Hemy','la discussion'],[200,150,'Aujourd’hui','revue du matin'],
+    [40,210,'Noter','dictée ou texte'],[200,210,'Proches','cercle, à venir'],
+    [40,304,'Parler à Hemy','à voix haute'],[200,304,'Fiche','une personne'],
+    [40,364,'Réglages','serveur, jeton, heure'],[200,364,'Messageries','conversations suivies']
+  ];
+  document.getElementById('tabs').innerHTML = screens.map(([x,y,t,s]) => box(x,y,150,t,s)).join('');
+
+  const br = [[440,'ticker','curl, 15 min'],[566,'Caddy','HTTPS'],[692,'Synapse','+ Postgres'],[818,'mautrix ×4','passerelles']];
+  document.getElementById('bridges').innerHTML = br.map(([x,t,s]) => box(x,626,104,t,s)).join('')
+    + '<path class="ln" d="M670 652H690" marker-end="url(#ar)"/><path class="ln" d="M796 652H816" marker-end="url(#ar)"/>';
+
+  const flows = [
+    ['Noter', 'Note → mémoire', [
+      'Tu dictes dans Noter ; la transcription se fait sur le téléphone.',
+      '<code>POST /notes</code> enregistre la note brute.',
+      'Claude (extraction) en tire personnes, faits, liens, échanges et engagements, validés par zod.',
+      '<code>ingest</code> les range dans le graphe, chacun rattaché à sa note.',
+      'L’appli affiche ce qui a été retenu. En cas d’échec : <code>/notes/:id/retry</code>.'
+    ]],
+    ['Discuter', 'Hemy, écrit ou à voix haute', [
+      'Hemy ou Parler à Hemy envoie <code>POST /chat</code>, avec <code>voice</code> à voix haute.',
+      'Le serveur recharge les 40 derniers messages de la conversation.',
+      'L’agent appelle ses outils pour lire ou enrichir la mémoire, 12 fois au plus.',
+      'La réponse revient avec les brouillons créés pendant le tour.',
+      'À voix haute, le téléphone lit la réponse puis rouvre le micro.'
+    ]],
+    ['Revue du matin', 'Vercel Cron → Opus', [
+      'Vers 4–5 h à Paris, Vercel Cron appelle <code>/cron/morning-review</code>.',
+      'Le serveur lit d’abord les nouveaux messages suivis.',
+      'Le contexte du cercle part à Opus, qui choisit 2 ou 3 gestes.',
+      'La revue est rangée dans <code>reviews</code> et servie par <code>GET /review</code>.',
+      'La notification programmée par le téléphone tombe à 6 h 30.'
+    ]],
+    ['Messageries', 'Matrix → notes', [
+      'mautrix relie chaque messagerie à Synapse, sur le serveur des passerelles.',
+      'Toutes les 15 min, le ticker appelle <code>/cron/messaging</code>.',
+      '<code>sync</code> ne lit que les conversations suivies (14 jours au départ).',
+      'Après 45 min de calme, <code>digest</code> en fait une note, qui suit le parcours Noter.',
+      'Messages effacés après 30 jours ; les faits restent.'
+    ]]
+  ];
+  document.getElementById('flows').innerHTML = flows.map(([t, w, steps]) =>
+    `<div class="flow"><h3>${t}</h3><span class="who">${w}</span><ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol></div>`).join('');
+
+  const routes = [
+    ['POST','/notes','Noter','memory/notes, llm/extract'],
+    ['POST','/notes/:id/retry','Noter','memory/notes'],
+    ['GET','/notes','—','memory/notes'],
+    ['GET','/people','Proches, Réglages, Messageries','memory/queries'],
+    ['GET','/people/:id','Fiche','memory/queries'],
+    ['PATCH','/people/:id','Fiche (cercle, lien, numéros)','http.ts'],
+    ['DELETE','/people/:id','Fiche (« Oublier »)','http.ts'],
+    ['GET','/upcoming','Proches','memory/queries'],
+    ['GET','/vocabulary','Dictée','memory/vocabulary'],
+    ['PUT','/vocabulary','Réglages','memory/vocabulary'],
+    ['POST','/chat','Hemy, Parler à Hemy','llm/hemy, llm/tools'],
+    ['GET','/conversations','Hemy','memory/conversations'],
+    ['GET','/conversations/:id/messages','Hemy','memory/conversations'],
+    ['GET','/review','Aujourd’hui','memory/reviews'],
+    ['POST','/review','Aujourd’hui (préparer, refaire)','memory/reviews, llm/review'],
+    ['GET','/review/upcoming','Notifications','memory/reviews'],
+    ['GET','/drafts','Hemy','memory/drafts'],
+    ['POST','/drafts/:id/sent · discard','Carte brouillon','memory/drafts'],
+    ['POST','/drafts/:id/send','Carte brouillon','messaging/service'],
+    ['GET','/messaging','Messageries','messaging/service'],
+    ['POST','/messaging/sync','Messageries (« Lire maintenant »)','messaging/sync, digest'],
+    ['PATCH','/messaging/channels/:roomId','Messageries (suivre, lier)','messaging/sync'],
+    ['GET','/cron/messaging','ticker des passerelles','messaging/service'],
+    ['GET','/cron/morning-review','Vercel Cron','messaging + reviews']
+  ];
+  document.getElementById('routes-body').innerHTML = routes.map(([v,p,who,mod]) =>
+    `<tr><td data-l="Route"><span class="verb">${v}</span><code>${esc(p)}</code></td><td data-l="Appelée par">${esc(who)}</td><td data-l="Côté serveur"><code>${esc(mod)}</code></td></tr>`).join('');
+
+  const groups = [
+    ['Le graphe social','Ce que Hemy sait de chaque personne et des liens entre elles.',['persons*','facts','relations','interactions','interaction_participants','commitments']],
+    ['Les sources','Tout ce que tu dictes ou écris, et les résumés de conversations.',['notes*']],
+    ['La discussion','Les échanges avec Hemy et les brouillons qu’il propose.',['conversations','chat_messages','drafts']],
+    ['La revue du matin','Une revue par jour, avec ses gestes.',['reviews']],
+    ['Les messageries','Conversations Matrix, suivies ou non, liées à une fiche.',['channels','channel_messages','messaging_state']],
+    ['La dictée','Les mots à faire reconnaître.',['vocabulary']]
+  ];
+  document.getElementById('groups').innerHTML = groups.map(([t,d,tabs]) =>
+    `<div class="grp"><h3>${t}</h3><p>${d}</p><div class="chips">${tabs.map(n => `<span class="chip${n.endsWith('*')?' key':''}">${n.replace('*','')}</span>`).join('')}</div></div>`).join('');
+
+  const tools = [
+    ['search_people','retrouver quelqu’un par son nom'],
+    ['get_person','ouvrir la fiche complète d’une personne'],
+    ['list_people','parcourir le cercle, par proximité ou dernier contact'],
+    ['search_memory','chercher dans les faits et les échanges'],
+    ['get_upcoming','anniversaires, promesses et suivis à venir'],
+    ['remember','retenir ce que tu racontes en discutant'],
+    ['create_draft','préparer un brouillon de message'],
+    ['recent_messages','relire les derniers messages avant d’écrire'],
+    ['tour_next','passer à la personne suivante du tour du cercle'],
+    ['complete_commitment','marquer un engagement comme tenu']
+  ];
+  document.getElementById('tools').innerHTML = tools.map(([n,d]) => `<li><code>${n}</code>${d}</li>`).join('');
+
+  const tree = [
+    ['server/', [['src/http.ts','toutes les routes'],['src/bootstrap.ts','assemble base, Claude, Matrix'],['src/index.ts · dev.ts','Vercel · local'],['src/llm/','agent, extraction, revue, prompts'],['src/memory/','le graphe et ses requêtes'],['src/messaging/','Matrix, sync, digest'],['src/db/','schéma, Neon ou PGlite'],['test/','vitest, faux Claude']]],
+    ['app/', [['src/app/(tabs)/','Hemy, Aujourd’hui, Noter, Proches'],['src/app/','talk, settings, messaging, person/[id]'],['src/components/','draft-card, voice-dictation, ui'],['src/lib/api.ts','le client de l’API'],['src/lib/morning.ts','notifications du matin'],['src/lib/send.ts','liens vers les messageries'],['src/lib/speech.ts','voix de Hemy'],['eas.json','APK, pointe sur Vercel']]],
+    ['bridges/', [['docker-compose.yml','Synapse, Postgres, Caddy, 4 passerelles, ticker'],['setup.sh','installe tout et affiche les variables pour Vercel'],['Caddyfile','HTTPS automatique']]],
+    ['docs/', [['VISION.md','idée, principes, feuille de route'],['architecture.html','cette carte']]]
+  ];
+  document.getElementById('tree').innerHTML = tree.map(([h, items]) =>
+    `<div><h3>${h}</h3><dl>${items.map(([a,b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl></div>`).join('');
+}
+</script>
+</body>
+</html>
